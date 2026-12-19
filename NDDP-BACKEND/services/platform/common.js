@@ -8,6 +8,8 @@ export function api(secret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SE
   const app = express();
   app.disable('x-powered-by');
   app.get('/api/v1/health/live', (_, res) => res.json({ status: 'ok' }));
+  const internal = express.Router();
+  app.use('/api/v1/internal', internal);
   const router = express.Router();
   app.use('/api/v1', router);
   router.use((req, res, next) => {
@@ -27,7 +29,7 @@ export function api(secret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SE
     next();
   });
   router.use(express.json({ limit: '32kb' }));
-  return { app, router };
+  return { app, router, internal };
 }
 export function requirePermission(permission) {
   return (req, res, next) => {
@@ -73,4 +75,13 @@ export async function start(name, port, create) {
     users = (await import('../../shared-seeds/demo-users.ts')).DEMO_USERS;
   }
   create(db, users).listen(Number(process.env.PORT || port), process.env.HOST || '127.0.0.1');
+}
+
+export function serviceOnly(key = process.env.INTERNAL_SERVICE_KEY) {
+  if (!key || key.length < 32) throw Error('Set INTERNAL_SERVICE_KEY (32+ characters)');
+  return (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.get('x-internal-service-key') !== key) return res.sendStatus(403);
+    next();
+  };
 }

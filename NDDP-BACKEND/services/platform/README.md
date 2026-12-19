@@ -10,3 +10,7 @@ These single-instance services require persistent storage and are not configured
 Run npm run user on port 3003. GET /api/v1/users/me uses the token subject.
 Reading /users, /users/:id and /departments requires users.read or SUPER_ADMIN.
 Provision profiles with IDs matching Auth userId. Department codes serve as display names until an organization directory is available.
+
+Run npm run authorization on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization. Keep /internal routes private.
+Provision assignments by userId and roleCode in SQLite. The policy in authorization.js grants no directory access to ordinary employees.
+Only the demo seed creates initial roles automatically. Changes to assignments take effect for API access when a new token is issued.
