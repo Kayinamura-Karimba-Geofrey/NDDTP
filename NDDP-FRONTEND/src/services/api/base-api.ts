@@ -46,49 +46,58 @@ function isPublicAuthPath(url: string): boolean {
   );
 }
 
-const baseQueryWithReauth: BaseQueryFn<string | ServiceFetchArgs, unknown, FetchBaseQueryError> = async (
-  args,
-  api,
-  extraOptions,
-) => {
+// Concurrent queries must share one rotation of the same single-use refresh token.
+const rotations = new Map<string, Promise<boolean>>();
+
+const baseQueryWithReauth: BaseQueryFn<
+  string | ServiceFetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
   const url = resolveUrl(args);
   const skipRedirect = typeof args !== 'string' && args.skipAuthRedirect;
 
+  const storage = sessionStorage.getItem(TOKEN_KEYS.REFRESH) ? sessionStorage : localStorage;
+  const refreshToken = storage.getItem(TOKEN_KEYS.REFRESH);
+  const accessToken = storage.getItem(TOKEN_KEYS.ACCESS);
   let result = await rawBaseQuery(toFetchArgs(args), api, extraOptions);
-
-  if (result.error?.status === 401 && !skipRedirect && !isPublicAuthPath(url)) {
-    const refreshToken =
-      sessionStorage.getItem(TOKEN_KEYS.REFRESH) ?? localStorage.getItem(TOKEN_KEYS.REFRESH);
-
-    if (refreshToken) {
-      const refreshResult = await rawBaseQuery(
+  if (result.error?.status !== 401 || skipRedirect || isPublicAuthPath(url) || !refreshToken)
+    return result;
+  if (storage.getItem(TOKEN_KEYS.REFRESH) !== refreshToken) {
+    // A late response must never replay a previous account's request.
+    return result;
+  }
+  let pending = rotations.get(refreshToken);
+  if (!pending) {
+    pending = (async () => {
+      const response = await rawBaseQuery(
         toFetchArgs(
-          serviceQuery('auth', '/auth/refresh', {
-            method: 'POST',
-            body: { refreshToken },
-            skipAuthRedirect: true,
-          }),
+          serviceQuery('auth', '/auth/refresh', { method: 'POST', body: { refreshToken } }),
         ),
-        api,
+        { ...api, signal: AbortSignal.timeout(15000) },
         extraOptions,
       );
-
-      if (refreshResult.data) {
-        const tokens = unwrapApiResponse<{
-          accessToken: string;
-          refreshToken: string;
-          expiresIn?: number;
-        }>(refreshResult.data);
-        const storage = localStorage.getItem(TOKEN_KEYS.REFRESH) ? localStorage : sessionStorage;
-        storage.setItem(TOKEN_KEYS.ACCESS, tokens.accessToken);
-        storage.setItem(TOKEN_KEYS.REFRESH, tokens.refreshToken);
-        result = await rawBaseQuery(toFetchArgs(args), api, extraOptions);
+      if (
+        storage.getItem(TOKEN_KEYS.REFRESH) !== refreshToken ||
+        storage.getItem(TOKEN_KEYS.ACCESS) !== accessToken
+      )
+        return false;
+      if (response.error) {
+        if (response.error.status === 401) redirectToSessionExpired();
+        return false;
       }
-    }
-
-    if (result.error?.status === 401) {
-      redirectToSessionExpired();
-    }
+      const tokens = unwrapApiResponse<{ accessToken: string; refreshToken: string }>(
+        response.data,
+      );
+      if (!tokens?.accessToken || !tokens.refreshToken) return false;
+      storage.setItem(TOKEN_KEYS.ACCESS, tokens.accessToken);
+      storage.setItem(TOKEN_KEYS.REFRESH, tokens.refreshToken);
+      return true;
+    })().finally(() => rotations.delete(refreshToken));
+    rotations.set(refreshToken, pending);
+  }
+  if ((await pending) && !api.signal.aborted) {
+    result = await rawBaseQuery(toFetchArgs(args), api, extraOptions);
   }
 
   return result;

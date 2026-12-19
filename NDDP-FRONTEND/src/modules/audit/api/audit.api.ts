@@ -21,7 +21,8 @@ function mapAuditLog(raw: Record<string, unknown>): AuditLogRow {
     service: (raw.serviceName as string) ?? (raw.service as string) ?? '—',
     action: (raw.action as string) ?? '—',
     resource: (raw.resourceId as string) ?? (raw.resource as string) ?? '—',
-    result: ((raw.result as string) ?? (raw.success ? 'SUCCESS' : 'FAILURE')) as AuditLogRow['result'],
+    result: ((raw.result as string) ??
+      (raw.success ? 'SUCCESS' : 'FAILURE')) as AuditLogRow['result'],
     ip: raw.ipAddress as string | undefined,
     correlationId: raw.correlationId as string | undefined,
   };
@@ -60,9 +61,11 @@ export const auditApi = baseApi.injectEndpoints({
           return { data: MOCK_AUDIT_LOGS };
         }
         const result = await baseQuery(serviceQuery('audit', '/audit-logs?limit=50'));
-        if (result.error) return { data: MOCK_AUDIT_LOGS };
-        const raw = unwrapApiResponse<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(result.data);
-        const items = Array.isArray(raw) ? raw : raw.data ?? [];
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<
+          Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+        >(result.data);
+        const items = Array.isArray(raw) ? raw : (raw.data ?? []);
         return { data: items.map(mapAuditLog) };
       },
       providesTags: ['AuditLogs'],
@@ -75,9 +78,11 @@ export const auditApi = baseApi.injectEndpoints({
           return { data: MOCK_SECURITY_EVENTS };
         }
         const result = await baseQuery(serviceQuery('audit', '/security-events?limit=50'));
-        if (result.error) return { data: MOCK_SECURITY_EVENTS };
-        const raw = unwrapApiResponse<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(result.data);
-        const items = Array.isArray(raw) ? raw : raw.data ?? [];
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<
+          Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+        >(result.data);
+        const items = Array.isArray(raw) ? raw : (raw.data ?? []);
         return { data: items.map(mapSecurityEvent) };
       },
       providesTags: ['SecurityEvents'],
@@ -90,9 +95,11 @@ export const auditApi = baseApi.injectEndpoints({
           return { data: MOCK_ALERTS };
         }
         const result = await baseQuery(serviceQuery('monitoring', '/alerts?limit=50'));
-        if (result.error) return { data: MOCK_ALERTS };
-        const raw = unwrapApiResponse<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(result.data);
-        const items = Array.isArray(raw) ? raw : raw.data ?? [];
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<
+          Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+        >(result.data);
+        const items = Array.isArray(raw) ? raw : (raw.data ?? []);
         return { data: items.map(mapAlert) };
       },
       providesTags: ['MonitoringAlerts'],
@@ -100,8 +107,5 @@ export const auditApi = baseApi.injectEndpoints({
   }),
 });
 
-export const {
-  useGetAuditLogsQuery,
-  useGetSecurityEventsQuery,
-  useGetMonitoringAlertsQuery,
-} = auditApi;
+export const { useGetAuditLogsQuery, useGetSecurityEventsQuery, useGetMonitoringAlertsQuery } =
+  auditApi;

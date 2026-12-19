@@ -2,12 +2,18 @@
 
 | Folder | Description |
 |--------|-------------|
-| [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway + NestJS microservices (currently `auth-service`) |
+| [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway, NestJS Auth and five Node.js platform services |
 | [NDDP-FRONTEND](./NDDP-FRONTEND/) | React 19 enterprise web application |
 
-> **Status:** the gateway registry lists 35 planned services, but only `auth-service` is
-> implemented. Requests to other service keys return `502 Bad Gateway`. The frontend can run
-> without a backend using the mock API (`VITE_ENABLE_MOCK_API=true`).
+The gateway registers 35 service keys. Six have implementations in this repository.
+Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification and Personnel use separate SQLite files.
+The remaining services require external upstreams or mock mode.
+
+For a live local login, use Node 24 and configure the same JWT_ACCESS_SECRET (32+ characters) in Auth and the five services.
+Share a separate INTERNAL_SERVICE_KEY (32+ characters) between Auth, Authorization and Audit.
+Follow the [platform service guide](NDDP-BACKEND/services/platform/README.md) to start each process.
+For the development accounts below, set NODE_ENV=development and SEED_DEMO=true for those processes.
+Set VITE_ENABLE_MOCK_API=false for live queries. Some screens still use static demo data.
 
 ## Backend
 

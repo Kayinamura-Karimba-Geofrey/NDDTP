@@ -1,3 +1,4 @@
+import { ENABLE_MOCK_API } from '@/constants/app';
 import { baseApi, serviceQuery } from '@/services/api/base-api';
 import { unwrapApiResponse } from '@/utils/api-response';
 import type { PaginatedResponse } from '@/types';
@@ -55,10 +56,15 @@ export const notificationApi = baseApi.injectEndpoints({
     // ── QUERIES ──────────────────────────────────────────────────────────
     getNotificationInbox: builder.query<InboxNotification[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
-        const result = await baseQuery(serviceQuery('notification', '/notifications/inbox?limit=50'));
-        if (result.error) return { data: MOCK_INBOX };
-        const raw = unwrapApiResponse<PaginatedResponse<Record<string, unknown>> | Record<string, unknown>[]>(result.data);
-        const items = Array.isArray(raw) ? raw : raw.data ?? [];
+        if (ENABLE_MOCK_API) return { data: MOCK_INBOX };
+        const result = await baseQuery(
+          serviceQuery('notification', '/notifications/inbox?limit=50'),
+        );
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<
+          PaginatedResponse<Record<string, unknown>> | Record<string, unknown>[]
+        >(result.data);
+        const items = Array.isArray(raw) ? raw : (raw.data ?? []);
         return { data: items.map(mapInbox) };
       },
       providesTags: ['NotificationInbox'],
@@ -66,10 +72,13 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getNotificationTemplates: builder.query<NotificationTemplate[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_MASTER_TEMPLATES };
         const result = await baseQuery(serviceQuery('notification', '/templates'));
-        if (result.error) return { data: MOCK_MASTER_TEMPLATES };
-        const raw = unwrapApiResponse<Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>>(result.data);
-        const items = Array.isArray(raw) ? raw : raw.data ?? [];
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<
+          Record<string, unknown>[] | PaginatedResponse<Record<string, unknown>>
+        >(result.data);
+        const items = Array.isArray(raw) ? raw : (raw.data ?? []);
         return { data: items.map(mapTemplate) };
       },
       providesTags: ['NotificationTemplates'],
@@ -77,19 +86,20 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getNotificationPreferences: builder.query<typeof MOCK_PREFERENCES, void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_PREFERENCES };
         const result = await baseQuery(serviceQuery('notification', '/preferences'));
-        if (result.error) return { data: MOCK_PREFERENCES };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<Record<string, unknown>>(result.data);
         return {
           data: {
-            email: raw.emailEnabled as boolean ?? true,
-            sms: raw.smsEnabled as boolean ?? true,
-            push: raw.pushEnabled as boolean ?? true,
-            inApp: raw.inAppEnabled as boolean ?? true,
+            email: (raw.emailEnabled as boolean) ?? true,
+            sms: (raw.smsEnabled as boolean) ?? true,
+            push: (raw.pushEnabled as boolean) ?? true,
+            inApp: (raw.inAppEnabled as boolean) ?? true,
             quietHoursStart: (raw.quietHoursStart as string) ?? '22:00',
             quietHoursEnd: (raw.quietHoursEnd as string) ?? '06:00',
             language: (raw.preferredLanguage as string) ?? 'English',
-            emergencyOverride: raw.emergencyOverride as boolean ?? true,
+            emergencyOverride: (raw.emergencyOverride as boolean) ?? true,
           },
         };
       },
@@ -98,8 +108,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getAnnouncements: builder.query<Announcement[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_ANNOUNCEMENTS };
         const result = await baseQuery(serviceQuery('notification', '/announcements'));
-        if (result.error) return { data: MOCK_ANNOUNCEMENTS };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<Announcement[]>(result.data);
         return { data: raw };
       },
@@ -108,8 +119,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getBroadcasts: builder.query<BroadcastMessage[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_BROADCASTS };
         const result = await baseQuery(serviceQuery('notification', '/broadcasts'));
-        if (result.error) return { data: MOCK_BROADCASTS };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<BroadcastMessage[]>(result.data);
         return { data: raw };
       },
@@ -118,8 +130,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getScheduledNotifications: builder.query<ScheduledNotification[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_SCHEDULED };
         const result = await baseQuery(serviceQuery('notification', '/scheduled'));
-        if (result.error) return { data: MOCK_SCHEDULED };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<ScheduledNotification[]>(result.data);
         return { data: raw };
       },
@@ -128,8 +141,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getReminderRules: builder.query<ReminderRule[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_REMINDERS };
         const result = await baseQuery(serviceQuery('notification', '/reminders'));
-        if (result.error) return { data: MOCK_REMINDERS };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<ReminderRule[]>(result.data);
         return { data: raw };
       },
@@ -138,8 +152,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getDeliveryRecords: builder.query<DeliveryRecord[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_DELIVERY };
         const result = await baseQuery(serviceQuery('notification', '/delivery-logs'));
-        if (result.error) return { data: MOCK_DELIVERY };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<DeliveryRecord[]>(result.data);
         return { data: raw };
       },
@@ -148,8 +163,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getFailedDeliveries: builder.query<FailedDelivery[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_FAILED };
         const result = await baseQuery(serviceQuery('notification', '/failed-logs'));
-        if (result.error) return { data: MOCK_FAILED };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<FailedDelivery[]>(result.data);
         return { data: raw };
       },
@@ -158,8 +174,9 @@ export const notificationApi = baseApi.injectEndpoints({
 
     getRetryQueueItems: builder.query<RetryQueueItem[], void>({
       queryFn: async (_arg, _a, _b, baseQuery) => {
+        if (ENABLE_MOCK_API) return { data: MOCK_RETRY_QUEUE };
         const result = await baseQuery(serviceQuery('notification', '/retry-queue'));
-        if (result.error) return { data: MOCK_RETRY_QUEUE };
+        if (result.error) return { error: result.error };
         const raw = unwrapApiResponse<RetryQueueItem[]>(result.data);
         return { data: raw };
       },
@@ -167,6 +184,13 @@ export const notificationApi = baseApi.injectEndpoints({
     }),
 
     // ── MUTATIONS ─────────────────────────────────────────────────────────
+    markNotificationRead: builder.mutation<void, string>({
+      query: (id) =>
+        serviceQuery('notification', '/notifications/' + encodeURIComponent(id) + '/read', {
+          method: 'POST',
+        }),
+      invalidatesTags: ['NotificationInbox'],
+    }),
     publishAnnouncement: builder.mutation<void, any>({
       query: (body) => serviceQuery('notification', '/announcements', { method: 'POST', body }),
       invalidatesTags: ['NotificationAnnouncements'],
@@ -198,7 +222,8 @@ export const notificationApi = baseApi.injectEndpoints({
     }),
 
     retryNotification: builder.mutation<void, { id: string }>({
-      query: ({ id }) => serviceQuery('notification', `/retry-queue/${id}/retry`, { method: 'POST' }),
+      query: ({ id }) =>
+        serviceQuery('notification', `/retry-queue/${id}/retry`, { method: 'POST' }),
       invalidatesTags: ['NotificationRetryQueue', 'NotificationFailed', 'NotificationDeliveries'],
     }),
   }),
@@ -215,6 +240,7 @@ export const {
   useGetDeliveryRecordsQuery,
   useGetFailedDeliveriesQuery,
   useGetRetryQueueItemsQuery,
+  useMarkNotificationReadMutation,
   usePublishAnnouncementMutation,
   useSendBroadcastMutation,
   useCreateNotificationTemplateMutation,

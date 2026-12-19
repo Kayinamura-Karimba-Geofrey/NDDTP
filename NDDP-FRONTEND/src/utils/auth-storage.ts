@@ -1,4 +1,4 @@
-import { TOKEN_KEYS } from '@/constants/app';
+import { ROUTES, TOKEN_KEYS } from '@/constants/app';
 import type { AuthTokens } from '@/types';
 
 const MOCK_ACCESS_TOKEN = 'mock-access-token';
@@ -48,5 +48,6 @@ export function sanitizeStoredAuth(): void {
 }
 
 export function redirectToSessionExpired(): void {
-  console.warn('Session expired - auth is disabled on frontend');
+  clearAuthStorage();
+  window.location.replace(ROUTES.SESSION_EXPIRED);
 }

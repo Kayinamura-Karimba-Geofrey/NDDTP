@@ -42,6 +42,8 @@ jobs:
       - name: Typecheck
         # npm exec -w resolves the workspace's own TypeScript (bare npx would fetch the unrelated `tsc` package)
         run: npm exec -w @nddtp/auth-service -- tsc --noEmit -p tsconfig.json
+      - name: Platform HTTP tests
+        run: npm test -w @nddtp/platform-services
       - name: Unit tests
         run: npm test -w @nddtp/auth-service -- --ci
       - name: Build

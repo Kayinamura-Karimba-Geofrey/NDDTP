@@ -12,16 +12,22 @@ import {
   type RoleAssignment,
 } from '../constants/authorization-data';
 
-
-
 export const authorizationApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getRoles: builder.query<PaginatedResponse<AuthRole>, { page?: number; limit?: number; search?: string; status?: string }>({
+    getRoles: builder.query<
+      PaginatedResponse<AuthRole>,
+      { page?: number; limit?: number; search?: string; status?: string }
+    >({
       queryFn: async ({ page = 1, limit = 20, search, status }, _a, _b, baseQuery) => {
         if (ENABLE_MOCK_API) {
           await mockDelay(300);
           let items = [...MOCK_ROLES];
-          if (search) items = items.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()) || r.code.toLowerCase().includes(search.toLowerCase()));
+          if (search)
+            items = items.filter(
+              (r) =>
+                r.name.toLowerCase().includes(search.toLowerCase()) ||
+                r.code.toLowerCase().includes(search.toLowerCase()),
+            );
           if (status) items = items.filter((r) => r.status === status);
           return { data: paginate(items, page, limit) };
         }
@@ -46,13 +52,17 @@ export const authorizationApi = baseApi.injectEndpoints({
       providesTags: ['Roles'],
     }),
 
-    getPermissions: builder.query<PaginatedResponse<AuthPermission>, { page?: number; limit?: number; module?: string; search?: string }>({
+    getPermissions: builder.query<
+      PaginatedResponse<AuthPermission>,
+      { page?: number; limit?: number; module?: string; search?: string }
+    >({
       queryFn: async ({ page = 1, limit = 20, module, search }, _a, _b, baseQuery) => {
         if (ENABLE_MOCK_API) {
           await mockDelay(300);
           let items = [...MOCK_PERMISSIONS];
           if (module) items = items.filter((p) => p.module === module);
-          if (search) items = items.filter((p) => p.code.includes(search) || p.name.includes(search));
+          if (search)
+            items = items.filter((p) => p.code.includes(search) || p.name.includes(search));
           return { data: paginate(items, page, limit) };
         }
         const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -66,7 +76,8 @@ export const authorizationApi = baseApi.injectEndpoints({
             ...raw,
             data: raw.data.map((p) => ({
               ...p,
-              permissionType: ((p.action as string)?.toUpperCase() ?? 'READ') as AuthPermission['permissionType'],
+              permissionType: ((p.action as string)?.toUpperCase() ??
+                'READ') as AuthPermission['permissionType'],
             })) as AuthPermission[],
           },
         };
@@ -78,33 +89,38 @@ export const authorizationApi = baseApi.injectEndpoints({
       queryFn: async ({ userId }, _a, _b, baseQuery) => {
         if (ENABLE_MOCK_API) {
           await mockDelay(300);
-          const items = userId ? MOCK_ASSIGNMENTS.filter((a) => a.userId === userId) : MOCK_ASSIGNMENTS;
+          const items = userId
+            ? MOCK_ASSIGNMENTS.filter((a) => a.userId === userId)
+            : MOCK_ASSIGNMENTS;
           return { data: items };
         }
-        if (userId) {
-          const result = await baseQuery(serviceQuery('authorization', `/assignments/user/${userId}`));
-          if (result.error) return { error: result.error };
-          const raw = unwrapApiResponse<Record<string, unknown>[]>(result.data);
-          return {
-            data: raw.map((a) => ({
-              id: a.id as string,
-              userId: a.userId as string,
-              employeeName: (a.employeeName as string) ?? '—',
-              department: (a.department as string) ?? '—',
-              roleCode: a.roleCode as string,
-              roleName: a.roleName as string,
-              status: a.status as string,
-              assignedBy: (a.assignedBy as string) ?? 'System',
-              assignedAt: a.assignedAt as string,
-              expiresAt: (a.expiresAt as string) ?? null,
-            })),
-          };
-        }
-        return { data: MOCK_ASSIGNMENTS };
+        const result = await baseQuery(
+          serviceQuery(
+            'authorization',
+            userId ? `/assignments/user/${encodeURIComponent(userId)}` : '/assignments',
+          ),
+        );
+        if (result.error) return { error: result.error };
+        const raw = unwrapApiResponse<Record<string, unknown>[]>(result.data);
+        return {
+          data: raw.map((a) => ({
+            id: a.id as string,
+            userId: a.userId as string,
+            employeeName: (a.employeeName as string) ?? '—',
+            department: (a.department as string) ?? '—',
+            roleCode: a.roleCode as string,
+            roleName: a.roleName as string,
+            status: a.status as string,
+            assignedBy: (a.assignedBy as string) ?? 'System',
+            assignedAt: a.assignedAt as string,
+            expiresAt: (a.expiresAt as string) ?? null,
+          })),
+        };
       },
       providesTags: ['Assignments'],
     }),
   }),
 });
 
-export const { useGetRolesQuery, useGetPermissionsQuery, useGetAssignmentsQuery } = authorizationApi;
+export const { useGetRolesQuery, useGetPermissionsQuery, useGetAssignmentsQuery } =
+  authorizationApi;
