@@ -59,7 +59,7 @@ Demo accounts (development only — seeded by `npm run seed`, never in productio
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the Render + Neon setup.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the six-service production Blueprint in render.production.yaml and local release checks.
 
 ## Security
 

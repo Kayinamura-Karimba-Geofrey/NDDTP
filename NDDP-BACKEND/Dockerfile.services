@@ -1,0 +1,25 @@
+FROM node:24-alpine AS builder
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY services/auth-service/package.json services/auth-service/
+COPY services/platform/package.json services/platform/
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY services/auth-service/tsconfig*.json services/auth-service/nest-cli.json services/auth-service/
+COPY services/auth-service/src services/auth-service/src
+COPY services/platform/tsconfig.json services/platform/
+COPY services/platform/src services/platform/src
+RUN npm run build -w @nddtp/auth-service && npm run build -w @nddtp/platform-services
+RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund && find services -name '*.js.map' -delete
+
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/services/auth-service/package.json services/auth-service/
+COPY --from=builder /app/services/auth-service/node_modules services/auth-service/node_modules
+COPY --from=builder /app/services/auth-service/dist services/auth-service/dist
+COPY --from=builder /app/services/platform/package.json services/platform/
+COPY --from=builder /app/services/platform/dist services/platform/dist
+COPY scripts/start-private.mjs scripts/
+USER node
+CMD ["node","scripts/start-private.mjs"]

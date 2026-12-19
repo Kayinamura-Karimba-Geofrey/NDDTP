@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -163,6 +164,22 @@ serviceProxyRouter.use((req, res, next) => {
 });
 
 app.use(`/${config.servicePrefix}/:serviceKey`, serviceProxyRouter);
+
+// Optional same-origin SPA. API misses must remain JSON responses.
+if (process.env.STATIC_ROOT) {
+  const root = resolve(process.env.STATIC_ROOT);
+  app.use(express.static(root, { index: false, redirect: false }));
+  app.get('*', (req, res, next) => {
+    if (
+      /^\/(api|health)(\/|$)/i.test(req.path) ||
+      !req.accepts('html') ||
+      req.path.startsWith('/assets/')
+    )
+      return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile('index.html', { root });
+  });
+}
 
 app.use((_req, res) => {
   res.status(404).json({

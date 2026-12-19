@@ -1,0 +1,12 @@
+**
+!shared/**
+!NDDP-FRONTEND/package*.json
+!NDDP-FRONTEND/tsconfig*.json
+!NDDP-FRONTEND/index.html
+!NDDP-FRONTEND/vite.config.ts
+!NDDP-FRONTEND/public/**
+!NDDP-FRONTEND/src/**
+!NDDP-BACKEND/api-gateway/package*.json
+!NDDP-BACKEND/api-gateway/tsconfig.json
+!NDDP-BACKEND/api-gateway/src/**
+**/.env*

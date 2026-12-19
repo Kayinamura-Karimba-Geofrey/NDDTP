@@ -4,16 +4,18 @@ import { resolve } from 'node:path';
 import { DEMO_USERS, DEMO_PASSWORD } from '../../NDDP-BACKEND/shared-seeds/demo-users.ts';
 import assert from 'node:assert/strict';
 
-export async function verifyBrowser(gateway) {
-  const server = await preview({
-    configFile: false,
-    root: resolve(import.meta.dirname, '..'),
-    preview: {
-      host: '127.0.0.1',
-      port: 0,
-      proxy: { '/api': { target: gateway, changeOrigin: true } },
-    },
-  });
+export async function verifyBrowser(gateway, served = false) {
+  const server = served
+    ? null
+    : await preview({
+        configFile: false,
+        root: resolve(import.meta.dirname, '..'),
+        preview: {
+          host: '127.0.0.1',
+          port: 0,
+          proxy: { '/api': { target: gateway, changeOrigin: true } },
+        },
+      });
   let browser;
   try {
     browser = await chromium.launch({
@@ -21,7 +23,7 @@ export async function verifyBrowser(gateway) {
       headless: true,
       chromiumSandbox: true,
     });
-    const baseURL = 'http://127.0.0.1:' + server.httpServer.address().port;
+    const baseURL = server ? 'http://127.0.0.1:' + server.httpServer.address().port : gateway;
     const page = await browser.newPage({ baseURL });
     page.setDefaultTimeout(9000);
     const errors = [];
@@ -98,6 +100,6 @@ export async function verifyBrowser(gateway) {
     }
   } finally {
     await browser?.close();
-    await server.close();
+    await server?.close();
   }
 }

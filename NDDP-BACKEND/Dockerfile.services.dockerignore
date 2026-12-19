@@ -1,0 +1,10 @@
+**
+!package*.json
+!services/*/package.json
+!services/*/tsconfig*.json
+!services/*/nest-cli.json
+!services/*/src/**
+!scripts/start-private.mjs
+**/.env*
+**/shared-seeds/**
+**/seeds/**

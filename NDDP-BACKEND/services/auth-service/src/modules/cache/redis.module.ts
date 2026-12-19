@@ -70,6 +70,7 @@ export class RedisService implements OnModuleDestroy {
         const client = new Redis({
           host,
           port,
+          username: process.env.REDIS_USERNAME,
           password: configService.get<string>('redis.password'),
           db: configService.get<number>('redis.db'),
           enableOfflineQueue: false,

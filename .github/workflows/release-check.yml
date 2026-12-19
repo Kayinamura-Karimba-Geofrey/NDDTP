@@ -1,0 +1,29 @@
+name: Verify production images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: NDDP-FRONTEND/package-lock.json
+      - name: Install browser test dependencies
+        run: npm ci --prefix NDDP-FRONTEND --ignore-scripts
+      - name: Build isolated fixture and release images
+        run: |
+          docker pull postgres:16-alpine
+          docker pull redis:7-alpine
+          docker build -t nddtp-platform-dev:local -f NDDP-BACKEND/Dockerfile.dev NDDP-BACKEND
+          docker build -t nddtp-services:verify -f NDDP-BACKEND/Dockerfile.services NDDP-BACKEND
+          docker build -t nddtp-web:verify -f Dockerfile.web .
+      - name: Run HTTP and browser checks against production images
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: node NDDP-BACKEND/scripts/compose-test.mjs --production --browser

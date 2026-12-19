@@ -1,0 +1,27 @@
+FROM node:24-alpine AS client
+WORKDIR /build/NDDP-FRONTEND
+COPY NDDP-FRONTEND/package*.json ./
+RUN npm ci --ignore-scripts --no-fund --no-audit
+COPY shared ../shared
+COPY NDDP-FRONTEND/ ./
+ENV VITE_ENABLE_MOCK_API=false VITE_ENABLE_DEMO_LOGIN=false
+RUN npm run build && ! grep -rq 'Nddtp@Mod2026' dist
+
+FROM node:24-alpine AS gateway
+WORKDIR /app
+COPY NDDP-BACKEND/api-gateway/package*.json ./
+RUN npm ci --ignore-scripts --no-fund --no-audit
+COPY NDDP-BACKEND/api-gateway/tsconfig.json ./
+COPY NDDP-BACKEND/api-gateway/src ./src
+RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production STATIC_ROOT=/app/public
+COPY --from=gateway /app/package.json ./
+COPY --from=gateway /app/node_modules ./node_modules
+COPY --from=gateway /app/dist ./dist
+COPY --from=client /build/NDDP-FRONTEND/dist ./public
+USER node
+EXPOSE 3000
+CMD ["node","dist/index.js"]

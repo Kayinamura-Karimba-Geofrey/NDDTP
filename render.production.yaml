@@ -1,0 +1,216 @@
+# Separate opt-in Blueprint with paid resources. See DEPLOYMENT.md.
+services:
+- type: keyvalue
+  name: nddtp-production-cache
+  plan: starter
+  region: oregon
+  ipAllowList: []
+  maxmemoryPolicy: noeviction
+- type: pserv
+  name: nddtp-production-auth
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: auth
+  - key: PORT
+    value: '3001'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - fromGroup: nddtp-production-internal
+  - key: JWT_REFRESH_SECRET
+    generateValue: true
+  - key: REDIS_URL
+    fromService:
+      type: keyvalue
+      name: nddtp-production-cache
+      property: connectionString
+  - key: AUTHORIZATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-authorization
+      property: hostport
+  - key: AUDIT_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-audit
+      property: hostport
+- type: pserv
+  name: nddtp-production-authorization
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: authorization
+  - key: PORT
+    value: '3002'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - fromGroup: nddtp-production-internal
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: pserv
+  name: nddtp-production-user
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: user
+  - key: PORT
+    value: '3003'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: pserv
+  name: nddtp-production-notification
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: notification
+  - key: PORT
+    value: '3004'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: pserv
+  name: nddtp-production-audit
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: audit
+  - key: PORT
+    value: '3005'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - fromGroup: nddtp-production-internal
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: pserv
+  name: nddtp-production-personnel
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: personnel
+  - key: PORT
+    value: '3006'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: web
+  name: nddtp-production-web
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./Dockerfile.web
+  dockerContext: .
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: PORT
+    value: '3000'
+  - key: CORS_ORIGINS
+    value: ''
+  - key: SERVICE_URL_AUTH
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+  - key: SERVICE_URL_AUTHORIZATION
+    fromService:
+      type: pserv
+      name: nddtp-production-authorization
+      property: hostport
+  - key: SERVICE_URL_USER
+    fromService:
+      type: pserv
+      name: nddtp-production-user
+      property: hostport
+  - key: SERVICE_URL_NOTIFICATION
+    fromService:
+      type: pserv
+      name: nddtp-production-notification
+      property: hostport
+  - key: SERVICE_URL_AUDIT
+    fromService:
+      type: pserv
+      name: nddtp-production-audit
+      property: hostport
+  - key: SERVICE_URL_PERSONNEL
+    fromService:
+      type: pserv
+      name: nddtp-production-personnel
+      property: hostport
+  healthCheckPath: /health
+envVarGroups:
+- name: nddtp-production-tokens
+  envVars:
+  - key: JWT_ACCESS_SECRET
+    generateValue: true
+- name: nddtp-production-internal
+  envVars:
+  - key: INTERNAL_SERVICE_KEY
+    generateValue: true
