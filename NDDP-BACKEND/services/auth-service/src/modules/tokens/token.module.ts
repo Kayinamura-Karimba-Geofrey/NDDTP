@@ -1,3 +1,4 @@
+import { AuthorizationLookupService } from '../auth/authorization-lookup.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
@@ -23,7 +24,7 @@ import { EventsModule } from '../../events/events.module';
     SessionModule,
     EventsModule,
   ],
-  providers: [TokenService, RefreshTokenRepository],
+  providers: [AuthorizationLookupService, TokenService, RefreshTokenRepository],
   exports: [TokenService, RefreshTokenRepository],
 })
 export class TokenModule {}

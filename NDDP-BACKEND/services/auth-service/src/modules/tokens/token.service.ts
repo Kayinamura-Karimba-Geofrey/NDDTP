@@ -1,3 +1,4 @@
+import { AuthorizationLookupService } from '../auth/authorization-lookup.service';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -29,6 +30,7 @@ export class TokenService {
     private readonly refreshTokenRepository: RefreshTokenRepository,
     private readonly sessionRepository: UserSessionRepository,
     private readonly redisService: RedisService,
+    private readonly authorizationLookup: AuthorizationLookupService,
     private readonly eventPublisher: EventPublisherService,
   ) {}
 
@@ -70,6 +72,7 @@ export class TokenService {
     const refreshToken = this.jwtService.sign(refreshPayload, {
       secret: this.configService.get<string>('jwt.refreshSecret'),
       expiresIn: refreshExpiresIn,
+      jwtid: uuidv4(),
       issuer: this.configService.get<string>('jwt.issuer'),
       audience: this.configService.get<string>('jwt.audience'),
     });
@@ -143,25 +146,29 @@ export class TokenService {
     }
 
     const session = await this.sessionRepository.findById(storedToken.sessionId);
-    if (!session) {
+    if (
+      !session ||
+      session.status !== 'ACTIVE' ||
+      session.expiresAt <= new Date() ||
+      session.credentialId !== storedToken.credentialId ||
+      payload.sessionId !== storedToken.sessionId
+    ) {
       throw new InvalidRefreshTokenException();
     }
 
     const credential = storedToken.credential;
-    if (!credential) {
+    if (!credential || credential.userId !== payload.sub) {
       throw new InvalidRefreshTokenException();
     }
 
-    await this.refreshTokenRepository.revokeToken(
-      storedToken.id,
-      'Rotated on refresh',
-    );
+    const effective = await this.authorizationLookup.getEffectivePermissions(credential.userId);
+    await this.refreshTokenRepository.revokeToken(storedToken.id, 'Rotated on refresh');
 
     const tokens = await this.generateTokenPair(
       credential,
       storedToken.sessionId,
-      payload.roles,
-      payload.permissions,
+      effective.roles,
+      effective.permissions,
       deviceInfo,
     );
 

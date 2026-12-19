@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { MfaRequiredException } from '../common/exceptions/auth.exceptions';
 import { Request, Response } from 'express';
 
 export interface ErrorResponse {
@@ -46,6 +47,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const correlationId = request.headers['x-correlation-id'] as string;
 
     const errorResponse: ErrorResponse = {
+      ...(exception instanceof MfaRequiredException
+        ? { mfaToken: (exception.getResponse() as { mfaToken: string }).mfaToken }
+        : {}),
       statusCode: status,
       message,
       error,

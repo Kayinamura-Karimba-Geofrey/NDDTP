@@ -26,6 +26,7 @@ export class AuthorizationLookupService {
 
     try {
       const response = await fetch(url, {
+        signal: AbortSignal.timeout(3000),
         headers: {
           'x-internal-service-key': serviceKey,
           'X-Correlation-Id': `auth-login-${userId}`,
