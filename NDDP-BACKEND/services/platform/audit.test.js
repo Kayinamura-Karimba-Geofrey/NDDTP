@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audit } from './audit.js';
+import { audit } from './dist/audit.js';
 import { fixture } from './test-helper.js';
 test('audit ingestion is restricted, idempotent and excludes arbitrary payloads', async (t) => {
   const key = 'x'.repeat(40);
-  const get = await fixture(t, (...a) => audit(...a, key));
+  const get = await fixture(t, audit, key);
   const submit = (k) =>
     get(
       '/internal/events',
