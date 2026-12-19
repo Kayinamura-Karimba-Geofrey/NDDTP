@@ -34,6 +34,14 @@ npm run gateway:install
 npm run gateway:dev
 ```
 
+### Integration tests
+
+With Node 24, Docker and both backend and gateway dependencies installed, run
+`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all six services,
+starts disposable PostgreSQL and Redis containers on loopback, and seeds isolated test accounts.
+It checks authentication, MFA, permissions, personnel, audit, in-app delivery, refresh and logout
+through HTTP. It does not require your local .env files or a running development stack.
+
 ## Frontend
 
 ```bash

@@ -27,7 +27,8 @@
     "integration:infra": "docker compose -f docker-compose.integration-infra.yml up -d",
     "integration:setup": "node scripts/setup-integration-env.mjs",
     "start:core": "node scripts/start-core-services.mjs",
-    "verify:integration": "node scripts/verify-integration-apis.mjs"
+    "verify:integration": "node scripts/verify-integration-apis.mjs",
+    "test:integration": "npm run build -w @nddtp/auth-service && npm run build -w @nddtp/platform-services && npm run gateway:build && node scripts/integration-stack.mjs"
   },
   "engines": {
     "node": ">=20"
