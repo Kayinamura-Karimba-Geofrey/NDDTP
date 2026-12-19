@@ -88,8 +88,22 @@ export async function verifyBrowser(gateway, served = false) {
       await text('Browser test');
       await page.goto('/notifications/my');
       await text('Inbox delivery check');
-      await button('Mark read').click();
+      await page
+        .getByRole('row')
+        .filter({ hasText: 'Inbox delivery check' })
+        .getByRole('button', { name: 'Mark read' })
+        .click();
       await page.getByRole('cell', { name: 'Read', exact: true }).first().waitFor();
+      await page.goto('/leave/new');
+      const day = new Date(Date.now() + 14 * 86400000);
+      while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1);
+      for (const key of ['startDate', 'endDate'])
+        await field(key).fill(day.toISOString().slice(0, 10));
+      await button('Submit request').click();
+      await text('PENDING_APPROVAL');
+      await page.getByText('Cancel request', { exact: true }).first().click();
+      await button('Confirm cancellation').click();
+      await text('CANCELLED');
       assert.deepEqual(errors, []);
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit and inbox delivery',

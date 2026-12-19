@@ -8,7 +8,7 @@ export type List = {
 };
 export const liveApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    liveList: build.query<List, { service: Domain; path: string }>({
+    liveList: build.query<List, { service: Domain | 'leave'; path: string }>({
       query: ({ service, path }) => serviceQuery(service, path),
       transformResponse: (value: Row[] | List) => (Array.isArray(value) ? { data: value } : value),
       providesTags: (_r, _e, { service }) => [{ type: 'LiveRecords', id: service }],
@@ -24,10 +24,10 @@ export const liveApi = baseApi.injectEndpoints({
     saveLiveRecord: build.mutation<
       Row | undefined,
       {
-        service: 'personnel' | 'notification';
+        service: 'personnel' | 'notification' | 'leave';
         path: string;
         body?: Record<string, unknown>;
-        method?: 'POST' | 'PUT';
+        method?: 'POST' | 'PUT' | 'PATCH';
       }
     >({
       query: ({ service, path, body, method = 'POST' }) =>
