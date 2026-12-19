@@ -11,7 +11,7 @@ export async function fixture(t, create, key) {
   await db.runMigrations();
   await db.runMigrations();
   if (create.seed) for (const user of DEMO_USERS) await create.seed(db.manager, user);
-  const app = await createApp(create, db, secret, key);
+  const app = await createApp(create, db, secret, key, async () => {});
   await app.listen(0, '127.0.0.1');
   const server = app.getHttpServer();
   t.after(() => app.close());

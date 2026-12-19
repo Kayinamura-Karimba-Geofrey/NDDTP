@@ -149,6 +149,7 @@ export class TokenService {
     if (
       !session ||
       session.status !== 'ACTIVE' ||
+      !session.mfaVerified ||
       session.expiresAt <= new Date() ||
       session.credentialId !== storedToken.credentialId ||
       payload.sessionId !== storedToken.sessionId
@@ -157,12 +158,13 @@ export class TokenService {
     }
 
     const credential = storedToken.credential;
-    if (!credential || credential.userId !== payload.sub) {
+    if (!credential || credential.status !== 'ACTIVE' || credential.userId !== payload.sub) {
       throw new InvalidRefreshTokenException();
     }
 
     const effective = await this.authorizationLookup.getEffectivePermissions(credential.userId);
-    await this.refreshTokenRepository.revokeToken(storedToken.id, 'Rotated on refresh');
+    if (!(await this.refreshTokenRepository.consume(storedToken.id)))
+      throw new InvalidRefreshTokenException();
 
     const tokens = await this.generateTokenPair(
       credential,
@@ -204,10 +206,14 @@ export class TokenService {
   }
 
   verifyMfaToken(mfaToken: string): { sub: string; sessionId: string } {
-    const payload = this.jwtService.verify(mfaToken, {
-      secret: this.configService.get<string>('jwt.accessSecret'),
-    });
-
+    let payload;
+    try {
+      payload = this.jwtService.verify(mfaToken, {
+        secret: this.configService.get<string>('jwt.accessSecret'),
+      });
+    } catch {
+      throw new InvalidRefreshTokenException();
+    }
     if (payload.type !== 'mfa') {
       throw new InvalidRefreshTokenException();
     }

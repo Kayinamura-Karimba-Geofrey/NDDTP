@@ -72,11 +72,15 @@ export class MfaRepository {
     });
   }
 
-  async markBackupCodeUsed(id: string): Promise<void> {
-    await this.backupCodeRepository.update(id, {
-      isUsed: true,
-      usedAt: new Date(),
-    });
+  async markBackupCodeUsed(id: string): Promise<boolean> {
+    const result = await this.backupCodeRepository.update(
+      { id, isUsed: false },
+      {
+        isUsed: true,
+        usedAt: new Date(),
+      },
+    );
+    return result.affected === 1;
   }
 
   async deleteBackupCodes(mfaSettingId: string): Promise<void> {

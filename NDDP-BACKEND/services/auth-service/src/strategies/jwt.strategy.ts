@@ -1,3 +1,4 @@
+import { UserSessionRepository } from '../modules/sessions/repositories/user-session.repository';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -6,18 +7,27 @@ import { JwtPayload, AuthenticatedUser } from '../common/interfaces';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly sessions: UserSessionRepository,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
+      algorithms: ['HS256'],
       secretOrKey: configService.get<string>('jwt.accessSecret'),
       issuer: configService.get<string>('jwt.issuer'),
       audience: configService.get<string>('jwt.audience'),
     });
   }
 
-  validate(payload: JwtPayload): AuthenticatedUser {
-    if (payload.type !== 'access') {
+  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
+    if (
+      payload.type !== 'access' ||
+      !payload.sub ||
+      !payload.sessionId ||
+      !(await this.sessions.isActive(payload.sessionId, payload.sub))
+    ) {
       throw new UnauthorizedException('Invalid token type');
     }
 

@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Post,
   Get,
   Body,
@@ -8,12 +9,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
   RegisterDto,
@@ -34,7 +30,12 @@ import {
 } from './dto/auth-response.dto';
 import { LoginAttemptFilterDto } from './dto/auth-filter.dto';
 import { Public } from '../../decorators/auth.decorators';
-import { CurrentUser, ClientIp, UserAgent, CorrelationId } from '../../decorators/current-user.decorator';
+import {
+  CurrentUser,
+  ClientIp,
+  UserAgent,
+  CorrelationId,
+} from '../../decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../guards/jwt-auth.guard';
 import { Throttle } from '@nestjs/throttler';
 
@@ -43,15 +44,23 @@ import { Throttle } from '@nestjs/throttler';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Public()
+  @Get('session-status')
+  @ApiBearerAuth()
+  sessionStatus() {
+    return { active: true };
+  }
+
+  @ApiBearerAuth()
   @Post('register')
   @ApiOperation({ summary: 'Register new user credentials' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
   @ApiResponse({ status: 409, description: 'Email already exists' })
   async register(
+    @CurrentUser('roles') roles: string[],
     @Body() dto: RegisterDto,
     @CorrelationId() correlationId: string,
   ) {
+    if (!roles?.includes('SUPER_ADMIN')) throw new ForbiddenException();
     return this.authService.register(dto, correlationId);
   }
 
@@ -101,11 +110,7 @@ export class AuthController {
     @UserAgent() userAgent: string,
     @CorrelationId() correlationId: string,
   ) {
-    return this.authService.refreshToken(
-      dto.refreshToken,
-      { ipAddress, userAgent },
-      correlationId,
-    );
+    return this.authService.refreshToken(dto.refreshToken, { ipAddress, userAgent }, correlationId);
   }
 
   @Post('logout')
@@ -156,10 +161,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password using token' })
   @ApiResponse({ status: 200, type: MessageResponseDto })
-  async resetPassword(
-    @Body() dto: ResetPasswordDto,
-    @CorrelationId() correlationId: string,
-  ) {
+  async resetPassword(@Body() dto: ResetPasswordDto, @CorrelationId() correlationId: string) {
     return this.authService.resetPassword(dto, correlationId);
   }
 

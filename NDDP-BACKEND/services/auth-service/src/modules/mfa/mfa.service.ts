@@ -40,9 +40,7 @@ export class MfaService {
       status: MfaStatus.PENDING_SETUP,
     });
 
-    const backupCodes = Array.from({ length: 10 }, () =>
-      this.passwordService.generateBackupCode(),
-    );
+    const backupCodes = Array.from({ length: 10 }, () => this.passwordService.generateBackupCode());
 
     await this.redisService.set(
       CACHE_KEYS.MFA_SETUP(credentialId),
@@ -98,7 +96,10 @@ export class MfaService {
       return false;
     }
 
-    if (mfaSetting.secretEncrypted && this.verifyTotp(this.decryptSecret(mfaSetting.secretEncrypted), code)) {
+    if (
+      mfaSetting.secretEncrypted &&
+      this.verifyTotp(this.decryptSecret(mfaSetting.secretEncrypted), code)
+    ) {
       await this.mfaRepository.updateLastUsed(credentialId);
       return true;
     }
@@ -107,8 +108,7 @@ export class MfaService {
     const backupCode = await this.mfaRepository.findUnusedBackupCode(mfaSetting.id, codeHash);
 
     if (backupCode) {
-      await this.mfaRepository.markBackupCodeUsed(backupCode.id);
-      return true;
+      return this.mfaRepository.markBackupCodeUsed(backupCode.id);
     }
 
     return false;
@@ -136,10 +136,7 @@ export class MfaService {
 
     await this.mfaRepository.disableMfa(credentialId);
 
-    await this.eventPublisher.publishMfaDisabled(
-      { userId: credential.userId },
-      correlationId,
-    );
+    await this.eventPublisher.publishMfaDisabled({ userId: credential.userId }, correlationId);
 
     return { disabled: true };
   }

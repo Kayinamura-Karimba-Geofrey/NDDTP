@@ -18,8 +18,13 @@ it('returns the MFA challenge only for an explicit challenge exception', () => {
 });
 
 it('refresh checks session state and replaces prior permissions', async () => {
-  const session = { status: 'REVOKED', credentialId: 'c', expiresAt: new Date(Date.now() + 60000) };
-  const credential = { userId: 'u' };
+  const session = {
+    mfaVerified: true,
+    status: 'REVOKED',
+    credentialId: 'c',
+    expiresAt: new Date(Date.now() + 60000),
+  };
+  const credential = { status: 'ACTIVE', userId: 'u' };
   const service = Object.assign(Object.create(TokenService.prototype), {
     jwtService: {
       verify: () => ({ type: 'refresh', sessionId: 's', sub: 'u', permissions: ['*'] }),
@@ -28,7 +33,7 @@ it('refresh checks session state and replaces prior permissions', async () => {
     passwordService: { hashToken: () => '' },
     refreshTokenRepository: {
       findByTokenHash: () => ({ ...session, sessionId: 's', credential }),
-      revokeToken: jest.fn(),
+      consume: jest.fn().mockResolvedValueOnce(true).mockResolvedValue(false),
     },
     sessionRepository: { findById: () => session },
     authorizationLookup: {
@@ -40,6 +45,8 @@ it('refresh checks session state and replaces prior permissions', async () => {
   await expect(service.refreshTokens('token')).rejects.toThrow();
   session.status = 'ACTIVE';
   await service.refreshTokens('token');
+  await expect(service.refreshTokens('token')).rejects.toThrow();
+  expect(service.generateTokenPair).toHaveBeenCalledTimes(1);
   expect(service.generateTokenPair).toHaveBeenCalledWith(
     credential,
     's',

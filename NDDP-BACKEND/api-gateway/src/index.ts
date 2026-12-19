@@ -31,7 +31,11 @@ app.use(
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip: (req) => req.path === '/health',
-    message: { statusCode: 429, message: 'Too many requests, please try again later.', error: 'TooManyRequests' },
+    message: {
+      statusCode: 429,
+      message: 'Too many requests, please try again later.',
+      error: 'TooManyRequests',
+    },
   }),
 );
 
@@ -39,7 +43,9 @@ app.use(
 app.use((req, res, next) => {
   const length = Number(req.headers['content-length'] || 0);
   if (length > config.maxBodyBytes) {
-    res.status(413).json({ statusCode: 413, message: 'Request body too large', error: 'PayloadTooLarge' });
+    res
+      .status(413)
+      .json({ statusCode: 413, message: 'Request body too large', error: 'PayloadTooLarge' });
     return;
   }
   next();
@@ -64,7 +70,13 @@ app.get('/health/services', async (_req, res) => {
         const timeout = setTimeout(() => controller.abort(), 3000);
         const response = await fetch(healthUrl, { signal: controller.signal });
         clearTimeout(timeout);
-        return { key, label, port, status: response.ok ? 'up' : 'down', statusCode: response.status };
+        return {
+          key,
+          label,
+          port,
+          status: response.ok ? 'up' : 'down',
+          statusCode: response.status,
+        };
       } catch {
         return { key, label, port, status: 'down' as const };
       }
@@ -126,12 +138,17 @@ function createServiceProxy(serviceKey: ServiceKey): Options {
 
 // Build each proxy once at startup; creating one per request leaks sockets and listeners.
 const proxies = new Map<ServiceKey, RequestHandler>(
-  (Object.keys(MICROSERVICES) as ServiceKey[]).map((key) => [key, createProxyMiddleware(createServiceProxy(key))]),
+  (Object.keys(MICROSERVICES) as ServiceKey[]).map((key) => [
+    key,
+    createProxyMiddleware(createServiceProxy(key)),
+  ]),
 );
 
 const serviceProxyRouter = express.Router({ mergeParams: true });
 
 serviceProxyRouter.use((req, res, next) => {
+  // Service credentials are only accepted on direct backend connections.
+  delete req.headers['x-internal-service-key'];
   const serviceKey = req.params.serviceKey as string;
   const resolved = resolveService(serviceKey);
   if (!resolved) {
@@ -159,5 +176,7 @@ app.listen(config.port, config.host, () => {
   console.log(`NDDTP API Gateway listening on http://${config.host}:${config.port}`);
   console.log(`  Service catalog: http://localhost:${config.port}/${config.servicePrefix}`);
   console.log(`  Health:          http://localhost:${config.port}/health`);
-  console.log(`  Example:         http://localhost:${config.port}/${config.servicePrefix}/auth/auth/login`);
+  console.log(
+    `  Example:         http://localhost:${config.port}/${config.servicePrefix}/auth/auth/login`,
+  );
 });

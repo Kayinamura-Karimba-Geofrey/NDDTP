@@ -19,11 +19,7 @@ import {
   ResetPasswordDto,
   VerifyMfaDto,
 } from './dto/auth.dto';
-import {
-  AccountStatus,
-  SessionStatus,
-  LoginAttemptResult,
-} from '../../common/enums';
+import { AccountStatus, SessionStatus, LoginAttemptResult } from '../../common/enums';
 import {
   InvalidCredentialsException,
   AccountLockedException,
@@ -112,7 +108,12 @@ export class AuthService {
     const credential = await this.credentialRepository.findByEmail(dto.email);
 
     if (!credential) {
-      await this.recordLoginAttempt(null, dto.email, LoginAttemptResult.FAILED_INVALID_CREDENTIALS, deviceInfo);
+      await this.recordLoginAttempt(
+        null,
+        dto.email,
+        LoginAttemptResult.FAILED_INVALID_CREDENTIALS,
+        deviceInfo,
+      );
       await this.eventPublisher.publishLoginFailed(
         { email: dto.email, reason: 'invalid_credentials', ipAddress: deviceInfo.ipAddress },
         correlationId,
@@ -122,18 +123,31 @@ export class AuthService {
 
     if (credential.status === AccountStatus.LOCKED) {
       if (credential.lockedUntil && credential.lockedUntil > new Date()) {
-        await this.recordLoginAttempt(credential.id, dto.email, LoginAttemptResult.FAILED_ACCOUNT_LOCKED, deviceInfo);
+        await this.recordLoginAttempt(
+          credential.id,
+          dto.email,
+          LoginAttemptResult.FAILED_ACCOUNT_LOCKED,
+          deviceInfo,
+        );
         throw new AccountLockedException(credential.lockedUntil);
       }
       await this.credentialRepository.unlockAccount(credential.id);
     }
 
     if (credential.status !== AccountStatus.ACTIVE) {
-      await this.recordLoginAttempt(credential.id, dto.email, LoginAttemptResult.FAILED_ACCOUNT_INACTIVE, deviceInfo);
+      await this.recordLoginAttempt(
+        credential.id,
+        dto.email,
+        LoginAttemptResult.FAILED_ACCOUNT_INACTIVE,
+        deviceInfo,
+      );
       throw new AccountInactiveException(credential.status);
     }
 
-    const isValid = await this.passwordService.comparePassword(dto.password, credential.passwordHash);
+    const isValid = await this.passwordService.comparePassword(
+      dto.password,
+      credential.passwordHash,
+    );
 
     if (!isValid) {
       await this.handleFailedLogin(credential, dto.email, deviceInfo, correlationId);
@@ -148,7 +162,12 @@ export class AuthService {
       const session = await this.createSession(credential.id, deviceInfo, false);
       const mfaToken = this.tokenService.generateMfaToken(credential.userId, session.id);
 
-      await this.recordLoginAttempt(credential.id, dto.email, LoginAttemptResult.FAILED_MFA_REQUIRED, deviceInfo);
+      await this.recordLoginAttempt(
+        credential.id,
+        dto.email,
+        LoginAttemptResult.FAILED_MFA_REQUIRED,
+        deviceInfo,
+      );
 
       throw new MfaRequiredException(mfaToken);
     }
@@ -164,6 +183,16 @@ export class AuthService {
       throw new InvalidCredentialsException();
     }
 
+    const pending = await this.sessionRepository.findById(sessionId);
+    if (
+      credential.status !== AccountStatus.ACTIVE ||
+      !pending ||
+      pending.credentialId !== credential.id ||
+      pending.status !== SessionStatus.ACTIVE ||
+      pending.expiresAt <= new Date() ||
+      pending.mfaVerified
+    )
+      throw new InvalidCredentialsException();
     const isValid = await this.mfaService.verifyCode(credential.id, dto.code);
 
     if (!isValid) {
@@ -176,7 +205,8 @@ export class AuthService {
       throw new InvalidMfaCodeException();
     }
 
-    await this.sessionRepository.markMfaVerified(sessionId);
+    if (!(await this.sessionRepository.markMfaVerified(sessionId, credential.id)))
+      throw new InvalidCredentialsException();
 
     return this.completeLogin(credential, deviceInfo, correlationId, sessionId);
   }
@@ -194,19 +224,12 @@ export class AuthService {
 
     await this.redisService.del(CACHE_KEYS.USER_SESSION(sessionId));
 
-    await this.eventPublisher.publishLogout(
-      { userId, sessionId },
-      correlationId,
-    );
+    await this.eventPublisher.publishLogout({ userId, sessionId }, correlationId);
 
     return { message: 'Logged out successfully' };
   }
 
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-    correlationId?: string,
-  ) {
+  async changePassword(userId: string, dto: ChangePasswordDto, correlationId?: string) {
     const credential = await this.credentialRepository.findByUserId(userId);
     if (!credential) {
       throw new ResourceNotFoundException('Credential', userId);
@@ -228,10 +251,7 @@ export class AuthService {
       await this.sessionRepository.revokeAllByCredentialId(credential.id, 'Password changed');
     });
 
-    await this.eventPublisher.publishPasswordChanged(
-      { userId: credential.userId },
-      correlationId,
-    );
+    await this.eventPublisher.publishPasswordChanged({ userId: credential.userId }, correlationId);
 
     return { message: 'Password changed successfully. Please login again.' };
   }
@@ -394,13 +414,8 @@ export class AuthService {
     return tokens;
   }
 
-  private async createSession(
-    credentialId: string,
-    deviceInfo: DeviceInfo,
-    mfaVerified: boolean,
-  ) {
-    const refreshExpiresIn =
-      this.configService.get<string>('jwt.refreshExpiresIn') || '7d';
+  private async createSession(credentialId: string, deviceInfo: DeviceInfo, mfaVerified: boolean) {
+    const refreshExpiresIn = this.configService.get<string>('jwt.refreshExpiresIn') || '7d';
     const expiresMs = this.parseExpiry(refreshExpiresIn);
 
     return this.sessionRepository.create({
@@ -431,10 +446,8 @@ export class AuthService {
 
     await this.credentialRepository.incrementFailedAttempts(credential.id);
 
-    const maxAttempts =
-      this.configService.get<number>('security.maxLoginAttempts') || 5;
-    const lockoutMinutes =
-      this.configService.get<number>('security.lockoutDurationMinutes') || 30;
+    const maxAttempts = this.configService.get<number>('security.maxLoginAttempts') || 5;
+    const lockoutMinutes = this.configService.get<number>('security.lockoutDurationMinutes') || 30;
 
     if (credential.failedLoginAttempts + 1 >= maxAttempts) {
       const lockedUntil = new Date(Date.now() + lockoutMinutes * 60 * 1000);

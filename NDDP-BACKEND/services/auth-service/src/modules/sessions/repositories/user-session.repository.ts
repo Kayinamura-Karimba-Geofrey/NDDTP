@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, In } from 'typeorm';
+import { Repository, LessThan, In, MoreThan, IsNull } from 'typeorm';
 import { UserSession } from '../../../database/entities/user-session.entity';
-import { SessionStatus } from '../../../common/enums';
+import { SessionStatus, AccountStatus } from '../../../common/enums';
 import { PaginatedResult } from '../../../common/interfaces';
 
 @Injectable()
@@ -15,6 +15,18 @@ export class UserSessionRepository {
   async create(data: Partial<UserSession>): Promise<UserSession> {
     const entity = this.repository.create(data);
     return this.repository.save(entity);
+  }
+
+  async isActive(id: string, userId: string): Promise<boolean> {
+    return this.repository.exists({
+      where: {
+        id,
+        status: SessionStatus.ACTIVE,
+        mfaVerified: true,
+        expiresAt: MoreThan(new Date()),
+        credential: { userId, status: AccountStatus.ACTIVE, deletedAt: IsNull() },
+      },
+    });
   }
 
   async findById(id: string): Promise<UserSession | null> {
@@ -82,7 +94,11 @@ export class UserSessionRepository {
     );
   }
 
-  async revokeAllExcept(credentialId: string, exceptSessionId: string, reason: string): Promise<void> {
+  async revokeAllExcept(
+    credentialId: string,
+    exceptSessionId: string,
+    reason: string,
+  ): Promise<void> {
     await this.repository
       .createQueryBuilder()
       .update(UserSession)
@@ -108,7 +124,17 @@ export class UserSessionRepository {
     return result.affected || 0;
   }
 
-  async markMfaVerified(id: string): Promise<void> {
-    await this.repository.update(id, { mfaVerified: true });
+  async markMfaVerified(id: string, credentialId: string): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        id,
+        credentialId,
+        status: SessionStatus.ACTIVE,
+        expiresAt: MoreThan(new Date()),
+        mfaVerified: false,
+      },
+      { mfaVerified: true },
+    );
+    return result.affected === 1;
   }
 }

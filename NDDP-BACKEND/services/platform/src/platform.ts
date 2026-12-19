@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import {
   BadRequestException,
+  ServiceUnavailableException,
   Controller,
   Get,
   Module,
@@ -136,7 +137,29 @@ export async function importLegacy(db: DataSource, service: Service, file: strin
     source.close();
   }
 }
-export async function createApp(service: Service, db: DataSource, secret: string, key = '') {
+async function verifySession(authorization: string) {
+  const base = process.env.AUTH_SERVICE_URL || 'http://127.0.0.1:3001/api/v1';
+  try {
+    const response = await fetch(base.replace(/\/$/, '') + '/auth/session-status', {
+      headers: { authorization },
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (response.status === 401) throw new UnauthorizedException();
+    if (!response.ok || (await response.json())?.data?.active !== true)
+      throw new ServiceUnavailableException();
+  } catch (error) {
+    if (error instanceof UnauthorizedException) throw error;
+    throw new ServiceUnavailableException('Session verification unavailable');
+  }
+}
+export async function createApp(
+  service: Service,
+  db: DataSource,
+  secret: string,
+  key = '',
+  checkSession = verifySession,
+) {
   if (!secret || secret.length < 32 || (service.internal && key.length < 32))
     throw Error('Missing or short service secret');
   const app = await NestFactory.create(
@@ -152,7 +175,7 @@ export async function createApp(service: Service, db: DataSource, secret: string
   const jwt = new JwtService({ secret });
   const reflector = new Reflector();
   app.useGlobalGuards({
-    canActivate(ctx: ExecutionContext) {
+    async canActivate(ctx: ExecutionContext) {
       const http = ctx.switchToHttp(),
         req = http.getRequest();
       http.getResponse().set('Cache-Control', 'no-store');
@@ -186,6 +209,7 @@ export async function createApp(service: Service, db: DataSource, secret: string
       } catch {
         throw new UnauthorizedException();
       }
+      await checkSession(req.get('authorization'));
       req.subject = claims.sub;
       return (
         permission === 'self' ||

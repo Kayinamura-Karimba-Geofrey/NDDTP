@@ -30,3 +30,17 @@ Announcements require audience ALL, title, category and expiryDate. External cha
 Run npm run personnel on port 3006. Personnel reads require personnel.read, writes require personnel.write.
 SUPER_ADMIN has both. Create with firstName, lastName, employeeNumber and serviceNumber. PUT updates selected fields.
 Related records require personnelId except units and positions. Transfer and promotion records are historical entries and do not apply approvals or change the profile automatically.
+
+## Session checks
+
+Set AUTH_SERVICE_URL to the private Auth API base, including /api/v1, on each platform service.
+It defaults to http://127.0.0.1:3001/api/v1. Use protected transport between deployment hosts.
+Each authenticated request verifies its JWT locally, then checks the current session with Auth.
+Revoked, inactive, expired or unverified sessions receive HTTP 401. When Auth is unavailable,
+the platform fails closed with HTTP 503. This adds an Auth request and database lookup per call.
+Permission changes still require token rotation or session revocation.
+
+Credential registration requires a signed-in SUPER_ADMIN. Provision the initial administrator
+through a trusted database provisioning process. Development seeds are only for isolated local use.
+The gateway strips the internal service key from incoming requests. Configure service-to-service
+authorization and audit URLs directly, without routing them through the gateway.

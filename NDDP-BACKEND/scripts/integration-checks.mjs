@@ -43,6 +43,15 @@ export async function verify(url) {
   console.log('Passed login, profile, roles, personnel and audit');
   const employee = DEMO_USERS.find((u) => u.roleCode === 'EMPLOYEE');
   const limited = await login(employee);
+  const registration = {
+    userId: crypto.randomUUID(),
+    email: 'example@example.test',
+    password: DEMO_PASSWORD,
+  };
+  await call('auth/auth/register', null, registration, 401);
+  await call('auth/auth/register', limited.accessToken, registration, 403);
+  await call('auth/auth/register', token, { ...registration, email: 'invalid' }, 400);
+  await call('auth/auth/register', token, { ...registration, password: 'weak' }, 400);
   await call('personnel/personnel', limited.accessToken, undefined, 403);
   await call(
     'notification/broadcasts',
@@ -66,9 +75,41 @@ export async function verify(url) {
     code: DEMO_MFA_OTP,
   });
   assert.ok(verified.accessToken);
-  const refreshed = await call('auth/auth/refresh', null, { refreshToken: admin.refreshToken });
+  await call(
+    'auth/auth/mfa/verify',
+    null,
+    { mfaToken: challenge.mfaToken, code: DEMO_MFA_OTP },
+    401,
+  );
+  const rotations = await Promise.all(
+    [1, 2].map(async () => {
+      const response = await fetch(url + '/api/svc/auth/auth/refresh', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ refreshToken: admin.refreshToken }),
+        signal: AbortSignal.timeout(10000),
+      });
+      return { status: response.status, result: await response.json() };
+    }),
+  );
+  assert.deepEqual(rotations.map((r) => r.status).sort(), [200, 401]);
+  const refreshed = rotations.find((r) => r.status === 200).result.data;
+  await call('user/users/me', refreshed.accessToken);
+
   assert.ok(refreshed.refreshToken && refreshed.refreshToken !== admin.refreshToken);
   await call('auth/auth/logout', refreshed.accessToken, { refreshToken: refreshed.refreshToken });
   await call('auth/auth/refresh', null, { refreshToken: refreshed.refreshToken }, 401);
-  console.log('Passed MFA, token rotation and logout');
+  for (const path of [
+    'auth/auth/session-status',
+    'user/users/me',
+    'authorization/authorization/me/permissions',
+    'audit/audit-logs',
+    'notification/notifications/inbox',
+    'personnel/personnel',
+  ]) {
+    await call(path, refreshed.accessToken, undefined, 401);
+  }
+  console.log(
+    'Passed registration controls, MFA, single-use refresh and revocation on all services',
+  );
 }

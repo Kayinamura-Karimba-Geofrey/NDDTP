@@ -12,6 +12,7 @@ x-node: &node
 x-env: &env
   NODE_ENV: development
   HOST: 0.0.0.0
+  AUTH_SERVICE_URL: http://auth:3001/api/v1
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
   SEED_DEMO: ${SEED_DEMO:-false}
 

@@ -1,3 +1,5 @@
+import * as validatorPackage from 'class-validator';
+import * as transformerPackage from 'class-transformer';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
@@ -15,6 +17,8 @@ describe('AuthController (e2e)', () => {
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
       new ValidationPipe({
+        validatorPackage,
+        transformerPackage,
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
@@ -39,26 +43,8 @@ describe('AuthController (e2e)', () => {
   });
 
   describe('/api/v1/auth/register (POST)', () => {
-    it('should reject invalid email', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .send({
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          email: 'invalid-email',
-          password: 'SecureP@ssw0rd123!',
-        })
-        .expect(400);
-    });
-
-    it('should reject weak password', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/auth/register')
-        .send({
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          email: 'test@defence.gov',
-          password: 'weak',
-        })
-        .expect(400);
+    it('requires authentication before credential registration', () => {
+      return request(app.getHttpServer()).post('/api/v1/auth/register').send({}).expect(401);
     });
   });
 });

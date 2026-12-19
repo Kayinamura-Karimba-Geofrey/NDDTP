@@ -99,6 +99,7 @@ try {
     docker('exec', pg.id, 'createdb', '-U', 'postgres', 'test_' + name);
     env['SERVICE_URL_' + name.toUpperCase()] = 'http://127.0.0.1:' + (await port());
   }
+  env.AUTH_SERVICE_URL = env.SERVICE_URL_AUTH + '/api/v1';
   env.AUDIT_SERVICE_URL = env.SERVICE_URL_AUDIT + '/api/v1';
   env.AUTHORIZATION_SERVICE_URL = env.SERVICE_URL_AUTHORIZATION + '/api/v1';
   const db = (name) =>

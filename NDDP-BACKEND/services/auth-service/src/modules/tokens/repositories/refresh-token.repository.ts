@@ -26,6 +26,14 @@ export class RefreshTokenRepository {
     return this.repository.findOne({ where: { id } });
   }
 
+  async consume(id: string): Promise<boolean> {
+    const result = await this.repository.update(
+      { id, isRevoked: false },
+      { isRevoked: true, revokedAt: new Date(), revokedReason: 'Rotated on refresh' },
+    );
+    return result.affected === 1;
+  }
+
   async revokeToken(id: string, reason: string, replacedByTokenId?: string): Promise<void> {
     await this.repository.update(id, {
       isRevoked: true,
