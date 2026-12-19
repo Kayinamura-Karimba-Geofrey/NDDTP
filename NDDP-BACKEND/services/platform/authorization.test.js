@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorization } from './authorization.js';
+import { authorization } from './dist/authorization.js';
 import { fixture } from './test-helper.js';
 test('internal lookup requires service credentials and matches self permissions', async (t) => {
   const key = 'test-key'.repeat(5);
-  const get = await fixture(t, (...a) => authorization(...a, key));
+  const get = await fixture(t, authorization, key);
   const self = await (await get('/authorization/me/permissions')).json();
   assert.deepEqual(self.roles, ['SUPER_ADMIN']);
   const url = '/internal/users/' + self.userId + '/effective-permissions';

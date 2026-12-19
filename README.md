@@ -6,7 +6,7 @@
 | [NDDP-FRONTEND](./NDDP-FRONTEND/) | React 19 enterprise web application |
 
 The gateway registers 35 service keys. Six have implementations in this repository.
-Auth uses PostgreSQL and Redis. User uses NestJS and PostgreSQL. Authorization, Audit, Notification and Personnel use separate SQLite files.
+Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification and Personnel are migrating to NestJS and PostgreSQL. See the platform guide for individual service requirements.
 The remaining services require external upstreams or mock mode.
 
 For a live local login, use Node 24 and configure the same JWT_ACCESS_SECRET (32+ characters) in Auth and the five services.

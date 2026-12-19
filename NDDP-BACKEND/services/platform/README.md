@@ -13,12 +13,12 @@ For a one-time migration, stop the old process, back up the SQLite file, then us
 with an empty target database. The importer reads the SQLite file without modifying it. Any conflict rolls back the entire import.
 Verify counts and /api/v1/health/ready before switching traffic. Retain the backup for rollback.
 
-Run npm run user on port 3003. GET /api/v1/users/me uses the token subject.
+Run npm run user with PostgreSQL on port 3003. GET /api/v1/users/me uses the token subject.
 Reading /users, /users/:id and /departments requires users.read or SUPER_ADMIN.
 Provision profiles with IDs matching Auth userId. Department codes serve as display names until an organization directory is available.
 
-Run npm run authorization on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization. Keep /internal routes private.
-Provision assignments by userId and roleCode in SQLite. The policy in authorization.js grants no directory access to ordinary employees.
+Run npm run authorization with PostgreSQL on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization. Keep /internal routes private.
+Provision assignments by userId and roleCode in PostgreSQL. The policy in src/authorization.ts grants no directory access to ordinary employees.
 Only the demo seed creates initial roles automatically. Changes to assignments take effect for API access when a new token is issued.
 
 Run npm run audit on port 3005 with INTERNAL_SERVICE_KEY. In Auth set AUDIT_SERVICE_URL=http://127.0.0.1:3005/api/v1
