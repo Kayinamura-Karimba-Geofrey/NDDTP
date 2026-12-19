@@ -2,6 +2,7 @@ import { api, page, requirePermission, serviceOnly, start } from './common.js';
 const policy = {
   SUPER_ADMIN: ['*'],
   PLATFORM_ADMIN: ['users.read', 'authorization.read', 'audit.read', 'notification.manage'],
+  HR_MANAGER: ['users.read', 'personnel.read', 'personnel.write'],
   DEPARTMENT_MANAGER: [],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: [],

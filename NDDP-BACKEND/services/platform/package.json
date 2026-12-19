@@ -10,7 +10,8 @@
     "user": "node user.js",
     "authorization": "node authorization.js",
     "audit": "node audit.js",
-    "notification": "node notification.js"
+    "notification": "node notification.js",
+    "personnel": "node personnel.js"
   },
   "dependencies": {
     "express": "4.22.1",

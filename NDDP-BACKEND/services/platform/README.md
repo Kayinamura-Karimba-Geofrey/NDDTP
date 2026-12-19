@@ -22,3 +22,7 @@ Audit readers need audit.read. Failed logins and account locks also appear in /s
 Run npm run notification on port 3004. With notification.manage, POST /api/v1/broadcasts with title, body and recipientIds (up to 250 provisioned user IDs).
 Recipients can POST /notifications/:id/read or POST /preferences with inAppEnabled. Delivery means a local inbox entry was created.
 Announcements require audience ALL, title, category and expiryDate. External channels, retry workers and scheduling are not implemented.
+
+Run npm run personnel on port 3006. Personnel reads require personnel.read, writes require personnel.write.
+SUPER_ADMIN has both. Create with firstName, lastName, employeeNumber and serviceNumber. PUT updates selected fields.
+Related records require personnelId except units and positions. Transfer and promotion records are historical entries and do not apply approvals or change the profile automatically.
