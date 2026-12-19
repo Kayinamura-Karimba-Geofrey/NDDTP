@@ -10,7 +10,7 @@
     "user": "node dist/user.js",
     "authorization": "node dist/authorization.js",
     "audit": "node dist/audit.js",
-    "notification": "node notification.js",
+    "notification": "node dist/notification.js",
     "personnel": "node personnel.js",
     "build": "tsc -p tsconfig.json"
   },

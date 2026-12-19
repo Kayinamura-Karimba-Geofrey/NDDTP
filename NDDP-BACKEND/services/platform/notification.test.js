@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notifications } from './notification.js';
+import { notifications } from './dist/notification.js';
 import { fixture } from './test-helper.js';
 test('inbox isolation, opt-out, duplicate recipients and read receipts', async (t) => {
   const get = await fixture(t, notifications);

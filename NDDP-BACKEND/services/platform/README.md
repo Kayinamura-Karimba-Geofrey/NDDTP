@@ -25,7 +25,7 @@ Run npm run audit with PostgreSQL on port 3005 with INTERNAL_SERVICE_KEY. In Aut
 to forward event metadata. Delivery is best effort with a 1.5 second timeout and no retries.
 Audit readers need audit.read. Failed logins and account locks also appear in /security-events.
 
-Run npm run notification on port 3004. With notification.manage, POST /api/v1/broadcasts with title, body and recipientIds (up to 250 provisioned user IDs).
+Run npm run notification with PostgreSQL on port 3004. With notification.manage, POST /api/v1/broadcasts with title, body and recipientIds (up to 250 provisioned user IDs).
 Recipients can POST /notifications/:id/read or POST /preferences with inAppEnabled. Delivery means a local inbox entry was created.
 Announcements require audience ALL, title, category and expiryDate. External channels, retry workers and scheduling are not implemented.
 
