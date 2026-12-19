@@ -23,6 +23,10 @@ try {
   compose('up', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '120');
   compose('exec', '-T', 'auth', 'npm', 'run', 'seed', '-w', '@nddtp/auth-service');
   await verify('http://' + compose('port', 'gateway', '3000').trim());
+  if (process.argv.includes('--browser')) {
+    const { verifyBrowser } = await import('../../NDDP-FRONTEND/scripts/browser-test.mjs');
+    await verifyBrowser('http://' + compose('port', 'gateway', '3000').trim());
+  }
 } catch (error) {
   console.error(
     compose('logs', '--tail', '25', 'auth')

@@ -1,3 +1,5 @@
+import { ENABLE_MOCK_API } from '@/constants/app';
+import { useLiveListQuery } from '@/modules/live/api';
 import { baseApi } from '@/services/api/base-api';
 import { getStoredTokens } from '@/utils/auth-storage';
 import { useState } from 'react';
@@ -42,14 +44,17 @@ export function Header({ onMenuClick, onCommandPalette }: HeaderProps) {
   const user = useAppSelector((s) => s.auth.user);
 
   const { resolved } = useAppSelector((s) => s.theme);
-  const unreadCount = useAppSelector((s) => s.notifications.unreadCount);
+  const demoCount = useAppSelector((s) => s.notifications.unreadCount);
+  const { data: messages } = useLiveListQuery(
+    { service: 'notification', path: 'notifications/inbox?limit=25' },
+    { skip: ENABLE_MOCK_API, pollingInterval: 60000 },
+  );
+  const unreadCount = ENABLE_MOCK_API ? demoCount : (messages?.unreadCount ?? 0);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
   const lastLogin =
-    sessionStorage.getItem('nddtp_display_last_login') ??
-    localStorage.getItem('nddtp_last_login') ??
-    new Date(Date.now() - 86_400_000).toISOString();
+    sessionStorage.getItem('nddtp_display_last_login') ?? localStorage.getItem('nddtp_last_login');
 
   const handleLogout = async () => {
     const tokens = getStoredTokens();
@@ -151,14 +156,22 @@ export function Header({ onMenuClick, onCommandPalette }: HeaderProps) {
               <div className="absolute right-0 mt-2 w-80 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-elevated)]">
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-semibold text-foreground">Notifications</h3>
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-muted-foreground hover:text-foreground"
-                    onClick={() => dispatch(markAllRead())}
-                  >
-                    Mark all read
-                  </button>
+                  {ENABLE_MOCK_API && (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                      onClick={() => dispatch(markAllRead())}
+                    >
+                      Mark all read
+                    </button>
+                  )}
                 </div>
+                {!ENABLE_MOCK_API &&
+                  messages?.data.slice(0, 4).map((message) => (
+                    <p key={message.id} className="truncate py-1 text-sm">
+                      {String(message.title)}
+                    </p>
+                  ))}
                 <Link
                   to="/notifications/center"
                   className="block text-sm font-medium text-foreground hover:underline"
@@ -283,7 +296,7 @@ export function Header({ onMenuClick, onCommandPalette }: HeaderProps) {
                     <div>
                       <dt className="inline">Last login: </dt>
                       <dd className="inline text-foreground">
-                        {dayjs(lastLogin).format('MMM D, HH:mm')}
+                        {lastLogin ? dayjs(lastLogin).format('MMM D, HH:mm') : '—'}
                       </dd>
                     </div>
                   </dl>

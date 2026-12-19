@@ -27,3 +27,11 @@ build dependencies. RabbitMQ is optional here. Set up a broker separately for ev
 
 After building the gateway image, `node scripts/compose-test.mjs` starts a separate temporary
 project, runs the HTTP integration checks, and removes that project's containers and volume.
+
+## Browser checks
+
+Install frontend dependencies with npm ci and build NDDP-FRONTEND with VITE_ENABLE_MOCK_API=false.
+After building the development Docker image, run `node scripts/compose-test.mjs --browser`
+from NDDP-BACKEND. It starts a preview server for the compiled frontend and launches Chromium.
+Set CHROMIUM_PATH if Chromium is not installed at /usr/bin/chromium. Browser writes use only
+the temporary Compose project. Do not build this test bundle with a remote gateway override.

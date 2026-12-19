@@ -16,7 +16,10 @@ import type { AuthSession } from '../constants/auth-mock-data';
 export function SessionManagementPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const { data, isLoading, refetch, isFetching } = useGetSessionsQuery({ page, limit: 10 });
+  const { data, isLoading, isError, refetch, isFetching } = useGetSessionsQuery({
+    page,
+    limit: 10,
+  });
   const [revokeSession] = useRevokeSessionMutation();
   const [revokeAll, { isLoading: revokingAll }] = useRevokeAllSessionsMutation();
 
@@ -73,15 +76,22 @@ export function SessionManagementPage() {
     {
       key: 'activity',
       header: 'Last Activity',
-      render: (row) => (row.lastActivityAt ? dayjs(row.lastActivityAt).format('MMM D, HH:mm') : '—'),
+      render: (row) =>
+        row.lastActivityAt ? dayjs(row.lastActivityAt).format('MMM D, HH:mm') : '—',
     },
     {
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-          row.isCurrent ? 'bg-primary/10 text-foreground' : row.status === 'active' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'
-        }`}>
+        <span
+          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+            row.isCurrent
+              ? 'bg-primary/10 text-foreground'
+              : row.status.toLowerCase() === 'active'
+                ? 'bg-success/10 text-success'
+                : 'bg-muted text-muted-foreground'
+          }`}
+        >
           {row.isCurrent ? 'Current' : row.status}
         </span>
       ),
@@ -93,7 +103,7 @@ export function SessionManagementPage() {
         <Button
           variant="ghost"
           size="sm"
-          disabled={row.isCurrent}
+          disabled={row.isCurrent || row.status.toLowerCase() !== 'active'}
           onClick={() => handleRevoke(row)}
         >
           <FiTrash2 className="h-4 w-4" /> Terminate
@@ -120,6 +130,7 @@ export function SessionManagementPage() {
         }
       />
       <AuthSecurityNav />
+      {isError && <p role="alert">Could not load sessions.</p>}
       <Card>
         <CardContent className="pt-6">
           <div className="mb-4 max-w-sm">

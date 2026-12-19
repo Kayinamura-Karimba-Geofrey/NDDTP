@@ -61,15 +61,15 @@ class Notification {
   @Access('self')
   async inbox(@Subject() user: string, @Query() query: Record<string, string>) {
     const paging = pagination(query);
-    const [{ total }] = await this.db.query(
-      'SELECT count(*) AS total FROM messages WHERE recipient=$1',
+    const [{ total, unread }] = await this.db.query(
+      'SELECT count(*) AS total,count(*) FILTER (WHERE "isRead"=0) AS unread FROM messages WHERE recipient=$1',
       [user],
     );
     const rows = await this.db.query(
       `SELECT *, 'IN_APP' AS channel,'notification' AS "sourceService" FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
       [user, paging.limit, paging.offset],
     );
-    return envelope(rows, Number(total), paging);
+    return { ...envelope(rows, Number(total), paging), unreadCount: Number(unread) };
   }
   @Post('notifications/:id/read')
   @Access('self')

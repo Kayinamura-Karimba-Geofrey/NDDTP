@@ -21,8 +21,13 @@ test('inbox isolation, opt-out, duplicate recipients and read receipts', async (
   assert.equal((await result.json()).recipients, 1);
   const inbox = async (sub) => (await get('/notifications/inbox', { sub })).json();
   assert.equal((await inbox('a')).meta.total, 0);
+  assert.equal(
+    (await (await get('/notifications/inbox?page=2&limit=1', { sub: 'b' })).json()).unreadCount,
+    1,
+  );
   const path = '/notifications/' + (await inbox('b')).data[0].id + '/read';
   assert.equal((await post(path, 'a', {})).status, 404);
   assert.equal((await post(path, 'b', {})).status, 204);
+  assert.equal((await inbox('b')).unreadCount, 0);
   assert.equal((await inbox('b')).data[0].isRead, 1);
 });

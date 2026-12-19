@@ -41,3 +41,13 @@ Uses official RDF imagery from [MoD Rwanda](https://mod.gov.rw) and [RDF Flickr]
 ```bash
 docker compose up --build
 ```
+
+## Live service views
+
+With VITE_ENABLE_MOCK_API=false the dashboard, personnel, notifications, user directory,
+authorization and audit use the service catalog in src/modules/live. Auth settings and session
+management use the protected authentication routes. Role and directory data are read-only.
+The personnel editor saves the fields accepted by the personnel API. Delivery is in-app only.
+Routes without an implemented operation display an availability notice and links to connected
+views. Other domains still contain demo content. Enable mock mode only for local demos.
+See the backend Compose guide for browser integration testing.

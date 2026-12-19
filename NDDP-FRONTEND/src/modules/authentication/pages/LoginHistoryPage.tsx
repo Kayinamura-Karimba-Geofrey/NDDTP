@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import dayjs from 'dayjs';
 import { FiDownload, FiFilter } from 'react-icons/fi';
-import toast from 'react-hot-toast';
+
 import { useGetLoginHistoryQuery } from '../api/security.api';
 import { AuthSecurityNav } from '../components/AuthSecurityNav';
 import { formatLoginResult, type LoginHistoryEntry } from '../constants/auth-mock-data';
@@ -11,15 +11,28 @@ import { Button, Card, CardContent } from '@/components/ui';
 
 function parseUserAgent(ua: string | null): { browser: string; device: string } {
   if (!ua) return { browser: '—', device: '—' };
-  const browser = ua.includes('Chrome') ? 'Chrome' : ua.includes('Firefox') ? 'Firefox' : ua.includes('Safari') ? 'Safari' : ua.includes('Edge') ? 'Edge' : 'Other';
-  const device = ua.includes('iPhone') || ua.includes('Android') ? 'Mobile' : ua.includes('iPad') ? 'Tablet' : 'Desktop';
+  const browser = ua.includes('Chrome')
+    ? 'Chrome'
+    : ua.includes('Firefox')
+      ? 'Firefox'
+      : ua.includes('Safari')
+        ? 'Safari'
+        : ua.includes('Edge')
+          ? 'Edge'
+          : 'Other';
+  const device =
+    ua.includes('iPhone') || ua.includes('Android')
+      ? 'Mobile'
+      : ua.includes('iPad')
+        ? 'Tablet'
+        : 'Desktop';
   return { browser, device };
 }
 
 export function LoginHistoryPage() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<'all' | 'success' | 'failed'>('all');
-  const { data, isLoading } = useGetLoginHistoryQuery({ page, limit: 10 });
+  const { data, isLoading, isError } = useGetLoginHistoryQuery({ page, limit: 10 });
 
   const filtered = useMemo(() => {
     const rows = data?.data ?? [];
@@ -30,10 +43,16 @@ export function LoginHistoryPage() {
     });
   }, [data?.data, statusFilter]);
 
-  const handleExport = (format: string) => {
-    toast.success(`Exporting login history as ${format}...`);
-  };
-
+  function exportPage() {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' }),
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'login-history-page-' + page + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const columns: DataTableColumn<LoginHistoryEntry>[] = [
     {
       key: 'date',
@@ -61,39 +80,28 @@ export function LoginHistoryPage() {
       header: 'Status',
       render: (row) => {
         const { label, success } = formatLoginResult(row.result);
-        return (
-          <span className={success ? 'text-success' : 'text-danger'}>{label}</span>
-        );
+        return <span className={success ? 'text-success' : 'text-danger'}>{label}</span>;
       },
-    },
-    {
-      key: 'location',
-      header: 'Location',
-      render: () => 'Kigali, RW',
     },
   ];
 
   return (
     <div>
       <PageHeader
-        breadcrumbs={[{ label: 'Authentication', path: '/auth/security' }, { label: 'Login History' }]}
+        breadcrumbs={[
+          { label: 'Authentication', path: '/auth/security' },
+          { label: 'Login History' },
+        ]}
         title="Login History"
         description="Review previous sign-in attempts on your account"
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => handleExport('PDF')}>
-              <FiDownload className="h-4 w-4" /> PDF
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => handleExport('Excel')}>
-              <FiDownload className="h-4 w-4" /> Excel
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => handleExport('CSV')}>
-              <FiDownload className="h-4 w-4" /> CSV
-            </Button>
-          </div>
+          <Button variant="outline" disabled={!filtered.length} onClick={exportPage}>
+            <FiDownload /> Download page
+          </Button>
         }
       />
       <AuthSecurityNav />
+      {isError && <p role="alert">Could not load sign-in history.</p>}
       <Card>
         <CardContent className="pt-6">
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -104,7 +112,9 @@ export function LoginHistoryPage() {
                 type="button"
                 onClick={() => setStatusFilter(f)}
                 className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
-                  statusFilter === f ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                  statusFilter === f
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground'
                 }`}
               >
                 {f}
