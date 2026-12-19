@@ -8,7 +8,8 @@
   "scripts": {
     "test": "node --test *.test.js",
     "user": "node user.js",
-    "authorization": "node authorization.js"
+    "authorization": "node authorization.js",
+    "audit": "node audit.js"
   },
   "dependencies": {
     "express": "4.22.1",

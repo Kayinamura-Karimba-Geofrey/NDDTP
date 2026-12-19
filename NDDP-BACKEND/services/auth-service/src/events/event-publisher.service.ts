@@ -42,6 +42,29 @@ export class EventPublisherService implements OnModuleInit, OnModuleDestroy {
     data: Record<string, unknown>,
     correlationId?: string,
   ): Promise<void> {
+    const auditUrl = process.env.AUDIT_SERVICE_URL;
+    const key = process.env.INTERNAL_SERVICE_KEY;
+    const eventId = uuidv4();
+    const traceId = correlationId || uuidv4();
+    if (auditUrl && key) {
+      try {
+        const response = await fetch(auditUrl.replace(/\/$/, '') + '/internal/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-internal-service-key': key },
+          signal: AbortSignal.timeout(1500),
+          body: JSON.stringify({
+            eventId,
+            correlationId: traceId,
+            source: 'auth',
+            eventType: routingKey,
+            userId: data.userId,
+          }),
+        });
+        if (!response.ok) this.logger.warn('Audit event rejected: ' + response.status);
+      } catch {
+        this.logger.warn('Audit service unavailable');
+      }
+    }
     if (!this.channel) {
       this.logger.warn('RabbitMQ channel not available, event not published');
       return;
@@ -50,10 +73,10 @@ export class EventPublisherService implements OnModuleInit, OnModuleDestroy {
     const exchange = this.configService.get<string>('rabbitmq.exchange');
 
     const payload: AuthEventPayload = {
-      eventId: uuidv4(),
+      eventId,
       eventType: routingKey,
       timestamp: new Date().toISOString(),
-      correlationId: correlationId || uuidv4(),
+      correlationId: traceId,
       source: this.configService.get<string>('app.name') || 'nddtp-auth-service',
       version: '1.0',
       data,
@@ -93,19 +116,11 @@ export class EventPublisherService implements OnModuleInit, OnModuleDestroy {
   }
 
   async publishPasswordResetRequested(data: Record<string, unknown>, correlationId?: string) {
-    await this.publish(
-      RABBITMQ_ROUTING_KEYS.USER_PASSWORD_RESET_REQUESTED,
-      data,
-      correlationId,
-    );
+    await this.publish(RABBITMQ_ROUTING_KEYS.USER_PASSWORD_RESET_REQUESTED, data, correlationId);
   }
 
   async publishPasswordResetCompleted(data: Record<string, unknown>, correlationId?: string) {
-    await this.publish(
-      RABBITMQ_ROUTING_KEYS.USER_PASSWORD_RESET_COMPLETED,
-      data,
-      correlationId,
-    );
+    await this.publish(RABBITMQ_ROUTING_KEYS.USER_PASSWORD_RESET_COMPLETED, data, correlationId);
   }
 
   async publishMfaEnabled(data: Record<string, unknown>, correlationId?: string) {

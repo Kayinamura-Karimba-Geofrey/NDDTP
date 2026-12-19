@@ -14,3 +14,7 @@ Provision profiles with IDs matching Auth userId. Department codes serve as disp
 Run npm run authorization on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization. Keep /internal routes private.
 Provision assignments by userId and roleCode in SQLite. The policy in authorization.js grants no directory access to ordinary employees.
 Only the demo seed creates initial roles automatically. Changes to assignments take effect for API access when a new token is issued.
+
+Run npm run audit on port 3005 with INTERNAL_SERVICE_KEY. In Auth set AUDIT_SERVICE_URL=http://127.0.0.1:3005/api/v1
+to forward event metadata. Delivery is best effort with a 1.5 second timeout and no retries.
+Audit readers need audit.read. Failed logins and account locks also appear in /security-events.
