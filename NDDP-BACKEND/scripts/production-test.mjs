@@ -39,7 +39,15 @@ export function releaseOverride(folder) {
     },
     gateway: { image: 'nddtp-web:verify', command: ['node', 'dist/index.js'] },
   };
-  for (const service of ['auth', 'authorization', 'user', 'notification', 'audit', 'personnel']) {
+  for (const service of [
+    'auth',
+    'authorization',
+    'user',
+    'notification',
+    'audit',
+    'personnel',
+    'leave',
+  ]) {
     services[service] = {
       image: 'nddtp-services:verify',
       command: ['node', 'scripts/start-private.mjs'],
@@ -49,6 +57,13 @@ export function releaseOverride(folder) {
         SEED_DEMO: 'false',
         SERVICE_NAME: service,
         NODE_EXTRA_CA_CERTS: '/tls/server.crt',
+        ...(service === 'leave'
+          ? {
+              AUTHORIZATION_HOSTPORT: 'authorization:3002',
+              NOTIFICATION_HOSTPORT: 'notification:3004',
+              AUDIT_HOSTPORT: 'audit:3005',
+            }
+          : {}),
         ...(service === 'auth'
           ? {
               REDIS_URL: 'redis://redis:6379',

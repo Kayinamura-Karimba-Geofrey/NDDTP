@@ -12,7 +12,11 @@ function privateBase(address) {
 }
 export function configure(env) {
   const service = required(env, 'SERVICE_NAME');
-  if (!['auth', 'user', 'authorization', 'notification', 'audit', 'personnel'].includes(service))
+  if (
+    !['auth', 'user', 'authorization', 'notification', 'audit', 'personnel', 'leave'].includes(
+      service,
+    )
+  )
     throw Error('Unknown service');
   if (env.NODE_ENV !== 'production' || env.SEED_DEMO === 'true')
     throw Error('Production environment required');
@@ -30,7 +34,7 @@ export function configure(env) {
   env.DB_SSL_REJECT_UNAUTHORIZED = 'true';
   if (required(env, 'JWT_ACCESS_SECRET').length < 32) throw Error('Short JWT secret');
   if (
-    ['audit', 'auth', 'authorization'].includes(service) &&
+    ['audit', 'notification', 'leave', 'auth', 'authorization'].includes(service) &&
     required(env, 'INTERNAL_SERVICE_KEY').length < 32
   )
     throw Error('Short internal service secret');
@@ -46,6 +50,11 @@ export function configure(env) {
     if (redis.password) env.REDIS_PASSWORD = decodeURIComponent(redis.password);
     if (redis.username) env.REDIS_USERNAME = decodeURIComponent(redis.username);
     return 'services/auth-service/dist/main.js';
+  }
+  if (service === 'leave') {
+    env.AUTHORIZATION_SERVICE_URL = privateBase(required(env, 'AUTHORIZATION_HOSTPORT'));
+    env.NOTIFICATION_SERVICE_URL = privateBase(required(env, 'NOTIFICATION_HOSTPORT'));
+    env.AUDIT_SERVICE_URL = privateBase(required(env, 'AUDIT_HOSTPORT'));
   }
   env.AUTH_SERVICE_URL = privateBase(required(env, 'AUTH_HOSTPORT'));
   return 'services/platform/dist/' + service + '.js';

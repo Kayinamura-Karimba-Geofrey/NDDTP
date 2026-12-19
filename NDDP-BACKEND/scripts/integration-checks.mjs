@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { DEMO_USERS, DEMO_PASSWORD, DEMO_MFA_OTP } from '../shared-seeds/demo-users.ts';
 export async function verify(url) {
-  async function call(path, token, body, status = 200) {
+  async function call(path, token, body, status = 200, method) {
     const response = await fetch(url + '/api/svc/' + path, {
-      method: body ? 'POST' : 'GET',
+      method: method ?? (body ? 'POST' : 'GET'),
       headers: {
         'content-type': 'application/json',
         ...(token ? { authorization: 'Bearer ' + token } : {}),
@@ -65,6 +65,54 @@ export async function verify(url) {
   );
   assert.equal((await call('notification/notifications/inbox', token)).meta.total, 0);
   console.log('Passed role enforcement and inbox isolation');
+  const employeeToken = limited.accessToken;
+  const date = new Date(Date.now() + 7 * 86400000);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1);
+  const day = date.toISOString().slice(0, 10);
+  const balance = async () =>
+    (await call('leave/leave-balances/me?year=' + day.slice(0, 4), employeeToken)).find(
+      (b) => b.leaveTypeId === 'lt1',
+    );
+  const before = await balance();
+  const request = await call(
+    'leave/leave-requests',
+    employeeToken,
+    { startDate: day, endDate: day, leaveTypeId: 'lt1', reason: 'Private test reason' },
+    201,
+  );
+  assert.equal((await balance()).pendingDays, 1);
+  await call('leave/leave-requests/pending-approvals', employeeToken, undefined, 403);
+  const queue = await call('leave/leave-requests/pending-approvals', token);
+  assert.ok(queue.data.some((r) => r.id === request.id));
+  await call(
+    'leave/leave-requests/' + request.id + '/status',
+    token,
+    { status: 'APPROVED' },
+    200,
+    'PATCH',
+  );
+  assert.equal((await balance()).availableDays, before.availableDays - 1);
+  assert.equal((await balance()).usedDays, 1);
+  let delivered = false;
+  for (let i = 0; i < 25; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const reviewers = await call('notification/notifications/inbox', token);
+    if (
+      logs.data.some(
+        (r) => r.action === 'leave.approved' && r.correlationId === request.requestNumber,
+      ) &&
+      notices.data.some((r) => r.title === 'Leave ' + request.requestNumber + ' approved') &&
+      reviewers.data.some((r) => r.title === 'Leave ' + request.requestNumber + ' submitted')
+    ) {
+      assert.ok(!JSON.stringify([notices, logs, reviewers]).includes('Private test reason'));
+      delivered = true;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(delivered, 'leave audit and notifications');
+  console.log('Passed leave reservation, approval, balance, notification and audit checks');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -106,6 +154,7 @@ export async function verify(url) {
     'audit/audit-logs',
     'notification/notifications/inbox',
     'personnel/personnel',
+    'leave/leave-requests/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

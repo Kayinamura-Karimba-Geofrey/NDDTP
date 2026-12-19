@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { notifications } from './dist/notification.js';
 import { fixture } from './test-helper.js';
 test('inbox isolation, opt-out, duplicate recipients and read receipts', async (t) => {
-  const get = await fixture(t, notifications);
+  const get = await fixture(t, notifications, 'testing'.repeat(6));
   const post = (path, sub, body, permissions = []) =>
     get(
       path,

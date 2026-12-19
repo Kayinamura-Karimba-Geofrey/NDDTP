@@ -4,3 +4,4 @@ CREATE DATABASE nddtp_user;
 CREATE DATABASE nddtp_notification;
 CREATE DATABASE nddtp_audit;
 CREATE DATABASE nddtp_personnel;
+CREATE DATABASE nddtp_leave;

@@ -12,7 +12,8 @@
     "audit": "node dist/audit.js",
     "notification": "node dist/notification.js",
     "personnel": "node dist/personnel.js",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "leave": "node dist/leave.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

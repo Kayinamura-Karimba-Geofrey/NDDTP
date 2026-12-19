@@ -44,3 +44,18 @@ Credential registration requires a signed-in SUPER_ADMIN. Provision the initial 
 through a trusted database provisioning process. Development seeds are only for isolated local use.
 The gateway strips the internal service key from incoming requests. Configure service-to-service
 authorization and audit URLs directly, without routing them through the gateway.
+
+## Leave
+
+Run npm run leave on port 3008. Set INTERNAL_SERVICE_KEY for Leave and Notification
+to match Authorization and Audit. Set AUTHORIZATION_SERVICE_URL, AUDIT_SERVICE_URL
+and NOTIFICATION_SERVICE_URL for Leave. A background worker retries queued events
+after delivery failures. Keep internal endpoints on the private network.
+
+Configure annual allowances with POST /api/v1/leave-types (name, code, maxDays, paid)
+and holidays with POST /api/v1/public-holidays (name, date). Production starts empty.
+HR managers and super admins manage policy and review other users' requests.
+Allowances apply per calendar year. Only Monday through Friday count, excluding
+configured holidays at submission. Half days require a single working date.
+Pending requests reserve days until approval, rejection or owner cancellation.
+Approval consumes the reservation. Adjustments require a reason and a year.

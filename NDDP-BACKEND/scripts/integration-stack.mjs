@@ -94,11 +94,12 @@ try {
       await delay(250);
     }
   }
-  const names = ['authorization', 'user', 'notification', 'audit', 'personnel', 'auth'];
+  const names = ['authorization', 'user', 'notification', 'audit', 'personnel', 'leave', 'auth'];
   for (const name of names) {
     docker('exec', pg.id, 'createdb', '-U', 'postgres', 'test_' + name);
     env['SERVICE_URL_' + name.toUpperCase()] = 'http://127.0.0.1:' + (await port());
   }
+  env.NOTIFICATION_SERVICE_URL = env.SERVICE_URL_NOTIFICATION + '/api/v1';
   env.AUTH_SERVICE_URL = env.SERVICE_URL_AUTH + '/api/v1';
   env.AUDIT_SERVICE_URL = env.SERVICE_URL_AUDIT + '/api/v1';
   env.AUTHORIZATION_SERVICE_URL = env.SERVICE_URL_AUTHORIZATION + '/api/v1';

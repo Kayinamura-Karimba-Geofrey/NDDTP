@@ -37,9 +37,12 @@ export interface Service {
   schema: string;
   tables: string[];
   internal?: boolean;
+  worker?: (db: DataSource) => void;
   seed?: (manager: EntityManager, user: Seed) => Promise<void>;
 }
 export const Access = (permission: string) => SetMetadata('permission', permission);
+export const Identity = createParamDecorator((_, ctx) => ctx.switchToHttp().getRequest().identity);
+export type IdentityInfo = { id: string; email: string; can: (permission: string) => boolean };
 export const Subject = createParamDecorator((_, ctx) => ctx.switchToHttp().getRequest().subject);
 @Controller('health')
 class Health {
@@ -211,12 +214,11 @@ export async function createApp(
       }
       await checkSession(req.get('authorization'));
       req.subject = claims.sub;
-      return (
-        permission === 'self' ||
-        (!!permission &&
-          ((Array.isArray(claims.roles) && claims.roles.includes('SUPER_ADMIN')) ||
-            (Array.isArray(claims.permissions) && claims.permissions.includes(permission))))
-      );
+      const can = (name: string) =>
+        (Array.isArray(claims.roles) && claims.roles.includes('SUPER_ADMIN')) ||
+        (Array.isArray(claims.permissions) && claims.permissions.includes(name));
+      req.identity = { id: claims.sub, email: claims.email ?? claims.sub, can };
+      return permission === 'self' || (!!permission && can(permission));
     },
   });
   return app;
@@ -250,6 +252,7 @@ export async function start(service: Service) {
     app.enableShutdownHooks();
     app.useLogger(['error', 'warn', 'log']);
     await app.listen(Number(env.PORT || service.port), env.HOST || '127.0.0.1');
+    service.worker?.(db);
   } catch (error) {
     await db.destroy();
     throw error;

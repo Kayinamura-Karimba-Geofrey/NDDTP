@@ -4,7 +4,7 @@ import { Access, Subject, Service, start, pagination, envelope } from './platfor
 const policy: Record<string, string[]> = {
   SUPER_ADMIN: ['*'],
   PLATFORM_ADMIN: ['users.read', 'authorization.read', 'audit.read', 'notification.manage'],
-  HR_MANAGER: ['users.read', 'personnel.read', 'personnel.write'],
+  HR_MANAGER: ['users.read', 'personnel.read', 'personnel.write', 'leave.approve', 'leave.manage'],
   DEPARTMENT_MANAGER: [],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: [],
@@ -45,6 +45,18 @@ class Authorization {
       permissions: [...new Set(roles.flatMap((code) => policy[code]))],
       computedAt: new Date().toISOString(),
     };
+  }
+  @Get('internal/leave-approvers')
+  @Access('internal')
+  async leaveApprovers() {
+    const roles = Object.keys(policy).filter((code) =>
+      policy[code].some((p) => p === '*' || p === 'leave.approve'),
+    );
+    const rows: { userId: string }[] = await this.db.query(
+      'SELECT DISTINCT "userId" FROM assignments WHERE "roleCode"=ANY($1)',
+      [roles],
+    );
+    return rows.map((r) => r.userId);
   }
   @Get('authorization/me/permissions') @Access('self') self(@Subject() id: string) {
     return this.effective(id);

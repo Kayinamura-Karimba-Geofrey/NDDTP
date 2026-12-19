@@ -1,4 +1,4 @@
-# Local six-service stack
+# Local seven-service stack
 
 Run these commands from NDDP-BACKEND with Node 24 and Docker Compose v2 installed.
 
@@ -21,7 +21,7 @@ Then run the following command once. It sets the shared demo passwords.
 docker compose --env-file .env.compose exec auth npm run seed -w @nddtp/auth-service
 ```
 
-Stop with `docker compose --env-file .env.compose down`. PostgreSQL keeps six separate databases
+Stop with `docker compose --env-file .env.compose down`. PostgreSQL keeps seven separate databases
 in a named volume. This local stack uses a shared database owner and a development image with
 build dependencies. RabbitMQ is optional here. Set up a broker separately for event consumers.
 
@@ -35,3 +35,7 @@ After building the development Docker image, run `node scripts/compose-test.mjs 
 from NDDP-BACKEND. It starts a preview server for the compiled frontend and launches Chromium.
 Set CHROMIUM_PATH if Chromium is not installed at /usr/bin/chromium. Browser writes use only
 the temporary Compose project. Do not build this test bundle with a remote gateway override.
+
+For a volume initialized before Leave was added, start postgres first and run
+`docker compose --env-file .env.compose exec postgres createdb -U postgres nddtp_leave`
+once before starting the new service.

@@ -5,8 +5,8 @@
 | [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway, NestJS Auth and five Node.js platform services |
 | [NDDP-FRONTEND](./NDDP-FRONTEND/) | React 19 enterprise web application |
 
-The gateway registers 35 service keys. Six have implementations in this repository.
-Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification and Personnel use NestJS and PostgreSQL. See the platform guide for individual service requirements.
+The gateway registers 35 service keys. Seven have implementations in this repository.
+Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification, Personnel and Leave use NestJS and PostgreSQL. See the platform guide for individual service requirements.
 The remaining services require external upstreams or mock mode.
 
 For a live local login, use Node 24 and configure the same JWT_ACCESS_SECRET (32+ characters) in Auth and the five services.
@@ -17,7 +17,7 @@ Set VITE_ENABLE_MOCK_API=false for live queries. Some screens still use static d
 
 ## Backend
 
-See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all six services locally.
+See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all seven services locally.
 
 ```bash
 cd NDDP-BACKEND
@@ -39,7 +39,7 @@ npm run gateway:dev
 ### Integration tests
 
 With Node 24, Docker and both backend and gateway dependencies installed, run
-`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all six services,
+`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all seven services,
 starts disposable PostgreSQL and Redis containers on loopback, and seeds isolated test accounts.
 It checks authentication, MFA, permissions, personnel, audit, in-app delivery, refresh and logout
 through HTTP. It does not require your local .env files or a running development stack.
@@ -59,7 +59,7 @@ Demo accounts (development only — seeded by `npm run seed`, never in productio
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the six-service production Blueprint in render.production.yaml and local release checks.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the seven-service production Blueprint in render.production.yaml and local release checks.
 
 ## Security
 

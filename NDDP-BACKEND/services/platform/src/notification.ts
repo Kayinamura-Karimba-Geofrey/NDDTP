@@ -17,6 +17,20 @@ type Input = Record<string, unknown>;
 @Controller()
 class Notification {
   constructor(private db: DataSource) {}
+  @Post('internal/leave-events')
+  @Access('internal')
+  async receive(@Body() event: Input) {
+    const { eventId, title, recipient } = event ?? {};
+    if (!valid(eventId) || !valid(title) || !valid(recipient)) throw new BadRequestException();
+    await this.db.query(
+      `INSERT INTO messages(id,recipient,title,body,"createdAt",sender)
+ SELECT $1,$2,$3,'Open Leave to review the request.',now(),'leave'
+ WHERE NOT EXISTS (SELECT 1 FROM preferences WHERE "userId"=$2 AND settings->>'inAppEnabled'='false')
+ ON CONFLICT(id) DO NOTHING`,
+      ['leave:' + eventId + ':' + recipient, recipient, title],
+    );
+    return { accepted: true };
+  }
   @Get('preferences')
   @Access('self')
   async preferences(@Subject() user: string) {
@@ -66,7 +80,7 @@ class Notification {
       [user],
     );
     const rows = await this.db.query(
-      `SELECT *, 'IN_APP' AS channel,'notification' AS "sourceService" FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
+      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender='leave' THEN 'leave' ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
       [user, paging.limit, paging.offset],
     );
     return { ...envelope(rows, Number(total), paging), unreadCount: Number(unread) };
@@ -192,6 +206,7 @@ class Notification {
 }
 export const notifications: Service = {
   name: 'notification',
+  internal: true,
   port: 3004,
   controller: Notification,
   tables: ['messages', 'preferences', 'publications'],
