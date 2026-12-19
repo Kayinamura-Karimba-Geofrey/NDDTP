@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './test-helper.js';
-import { personnel } from './personnel.js';
+import { personnel } from './dist/personnel.js';
 test('personnel enforces permissions, identifiers, history and links', async (t) => {
   const get = await fixture(t, personnel);
   const read = { permissions: ['personnel.read'] };
@@ -21,6 +21,10 @@ test('personnel enforces permissions, identifiers, history and links', async (t)
   assert.equal((await get('/personnel')).status, 403);
   const { id } = await (await send('/personnel', person)).json();
   assert.equal((await send('/personnel', person)).status, 409);
+  assert.equal(
+    (await send('/personnel', { ...person, serviceNumber: 'SN1', employeeNumber: 'emp2' })).status,
+    409,
+  );
   assert.equal((await send('/personnel/' + id, { serviceStatus: 'RETIRED' }, 'PUT')).status, 200);
   assert.equal(
     (await (await get('/personnel?search=smith&serviceStatus=RETIRED', read)).json()).meta.total,
