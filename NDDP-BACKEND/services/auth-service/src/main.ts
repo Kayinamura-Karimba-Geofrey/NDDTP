@@ -1,3 +1,5 @@
+import * as validatorPackage from 'class-validator';
+import * as transformerPackage from 'class-transformer';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -46,12 +48,7 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'X-Correlation-Id',
-      'X-Request-Id',
-    ],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'X-Request-Id'],
     exposedHeaders: ['X-Correlation-Id'],
     credentials: true,
     maxAge: 3600,
@@ -59,6 +56,8 @@ async function bootstrap(): Promise<void> {
 
   app.useGlobalPipes(
     new ValidationPipe({
+      validatorPackage,
+      transformerPackage,
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
@@ -102,14 +101,8 @@ async function bootstrap(): Promise<void> {
 
   await app.listen(port, configService.get<string>('app.host') || '0.0.0.0');
 
-  Logger.log(
-    `NDDTP Auth Service running on port ${port}`,
-    'Bootstrap',
-  );
-  Logger.log(
-    `Swagger docs: http://localhost:${port}/${apiPrefix}/docs`,
-    'Bootstrap',
-  );
+  Logger.log(`NDDTP Auth Service running on port ${port}`, 'Bootstrap');
+  Logger.log(`Swagger docs: http://localhost:${port}/${apiPrefix}/docs`, 'Bootstrap');
 }
 
 bootstrap();

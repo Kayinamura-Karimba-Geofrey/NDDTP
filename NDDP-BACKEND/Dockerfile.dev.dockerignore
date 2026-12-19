@@ -1,0 +1,11 @@
+**
+!package*.json
+!api-gateway/package*.json
+!api-gateway/tsconfig.json
+!api-gateway/src/**
+!shared-seeds/**
+!services/*/package.json
+!services/*/tsconfig*.json
+!services/*/nest-cli.json
+!services/*/src/**
+**/.env*

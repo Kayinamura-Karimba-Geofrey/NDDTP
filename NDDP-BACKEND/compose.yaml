@@ -1,0 +1,118 @@
+name: nddtp-dev
+x-node: &node
+  image: nddtp-platform-dev:local
+  init: true
+  depends_on:
+    postgres: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/v1/health/ready').then(r=>process.exit(r.ok?0:1))"]
+    interval: 3s
+    timeout: 5s
+    retries: 25
+x-env: &env
+  NODE_ENV: development
+  HOST: 0.0.0.0
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+  SEED_DEMO: ${SEED_DEMO:-false}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${PG_DEV_PASSWORD:?Set a hexadecimal PG_DEV_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./scripts/init-platform.sql:/docker-entrypoint-initdb.d/10-platform.sql:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres"]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      retries: 30
+  auth:
+    <<: *node
+    command: ["node","services/auth-service/dist/main.js"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      authorization: {condition: service_healthy}
+      audit: {condition: service_healthy}
+    environment:
+      <<: *env
+      PORT: "3001"
+      DB_RUN_MIGRATIONS: "true"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_auth
+      REDIS_HOST: redis
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+  authorization:
+    <<: *node
+    command: ["node","services/platform/dist/authorization.js"]
+    environment:
+      <<: *env
+      PORT: "3002"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_authorization
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+  user:
+    <<: *node
+    command: ["node","services/platform/dist/user.js"]
+    environment:
+      <<: *env
+      PORT: "3003"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_user
+  notification:
+    <<: *node
+    command: ["node","services/platform/dist/notification.js"]
+    environment:
+      <<: *env
+      PORT: "3004"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_notification
+  audit:
+    <<: *node
+    command: ["node","services/platform/dist/audit.js"]
+    environment:
+      <<: *env
+      PORT: "3005"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_audit
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+  personnel:
+    <<: *node
+    command: ["node","services/platform/dist/personnel.js"]
+    environment:
+      <<: *env
+      PORT: "3006"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_personnel
+  gateway:
+    <<: *node
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: ["node","api-gateway/dist/index.js"]
+    ports: ["127.0.0.1:${DEV_GATEWAY_PORT:-3000}:3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      retries: 15
+    depends_on:
+      auth: {condition: service_healthy}
+      authorization: {condition: service_healthy}
+      user: {condition: service_healthy}
+      notification: {condition: service_healthy}
+      audit: {condition: service_healthy}
+      personnel: {condition: service_healthy}
+    environment:
+      TRUST_PROXY_HOPS: "0"
+      SERVICE_URL_AUTH: http://auth:3001
+      SERVICE_URL_AUTHORIZATION: http://authorization:3002
+      SERVICE_URL_USER: http://user:3003
+      SERVICE_URL_NOTIFICATION: http://notification:3004
+      SERVICE_URL_AUDIT: http://audit:3005
+      SERVICE_URL_PERSONNEL: http://personnel:3006
+volumes:
+  data:

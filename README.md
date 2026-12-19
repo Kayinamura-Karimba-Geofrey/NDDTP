@@ -17,6 +17,8 @@ Set VITE_ENABLE_MOCK_API=false for live queries. Some screens still use static d
 
 ## Backend
 
+See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all six services locally.
+
 ```bash
 cd NDDP-BACKEND
 npm install

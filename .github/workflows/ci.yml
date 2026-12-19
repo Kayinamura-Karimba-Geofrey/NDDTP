@@ -62,6 +62,10 @@ jobs:
         run: npm ci --ignore-scripts --prefix api-gateway
       - name: Exercise the gateway and six services
         run: npm run test:integration
+      - name: Build development stack and verify Compose networking
+        run: |
+          docker build -t nddtp-platform-dev:local -f Dockerfile.dev .
+          node scripts/compose-test.mjs
       - name: Docker image builds (same path Render uses)
         run: docker build -t nddtp-auth-service services/auth-service
 

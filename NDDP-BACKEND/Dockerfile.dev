@@ -1,0 +1,17 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY services/auth-service/package.json services/auth-service/
+COPY services/platform/package.json services/platform/
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY api-gateway/package*.json api-gateway/
+RUN npm ci --prefix api-gateway --ignore-scripts --no-audit --no-fund
+COPY services/auth-service/tsconfig*.json services/auth-service/nest-cli.json services/auth-service/
+COPY services/auth-service/src services/auth-service/src
+COPY services/platform/tsconfig.json services/platform/
+COPY services/platform/src services/platform/src
+COPY shared-seeds shared-seeds
+COPY api-gateway/tsconfig.json api-gateway/
+COPY api-gateway/src api-gateway/src
+RUN npm run build -w @nddtp/auth-service && npm run build -w @nddtp/platform-services && npm run gateway:build
+USER node
