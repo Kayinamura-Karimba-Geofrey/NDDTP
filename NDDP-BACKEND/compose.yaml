@@ -104,6 +104,10 @@ services:
       <<: *env
       PORT: "3011"
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_training
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
   leave:
     <<: *node
     command: ["node","services/platform/dist/leave.js"]

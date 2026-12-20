@@ -173,6 +173,20 @@ export async function verify(url) {
   await call('training/courses/' + course.id, token, { status: 'ARCHIVED' }, 200, 'PATCH');
   await call('training/enrollments', employeeToken, { courseId: course.id }, 409);
   console.log('Passed training catalog, seat limits, completion and withdrawal');
+  let trained = false;
+  for (let i = 0; i < 25 && !trained; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const managers = await call('notification/notifications/inbox', token);
+    trained =
+      logs.data.some((r) => r.action === 'training.completed' && r.correlationId === seat.id) &&
+      logs.data.some((r) => r.action === 'training.course_archived' && r.correlationId === code) &&
+      notices.data.some((r) => r.title === 'Training ' + code + ' completed') &&
+      managers.data.some((r) => r.title === 'Training ' + code + ' enrolled');
+    if (!trained) await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(trained, 'training audit and notifications');
+  console.log('Passed training audit and notification delivery');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,

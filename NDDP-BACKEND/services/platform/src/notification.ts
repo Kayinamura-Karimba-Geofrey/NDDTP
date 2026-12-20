@@ -17,19 +17,27 @@ type Input = Record<string, unknown>;
 @Controller()
 class Notification {
   constructor(private db: DataSource) {}
-  @Post('internal/leave-events')
-  @Access('internal')
-  async receive(@Body() event: Input) {
+  private async deliver(source: string, body: string, event: Input) {
     const { eventId, title, recipient } = event ?? {};
     if (!valid(eventId) || !valid(title) || !valid(recipient)) throw new BadRequestException();
     await this.db.query(
       `INSERT INTO messages(id,recipient,title,body,"createdAt",sender)
- SELECT $1,$2,$3,'Open Leave to review the request.',now(),'leave'
+ SELECT $1,$2,$3,$4,now(),$5
  WHERE NOT EXISTS (SELECT 1 FROM preferences WHERE "userId"=$2 AND settings->>'inAppEnabled'='false')
  ON CONFLICT(id) DO NOTHING`,
-      ['leave:' + eventId + ':' + recipient, recipient, title],
+      [source + ':' + eventId + ':' + recipient, recipient, title, body, source],
     );
     return { accepted: true };
+  }
+  @Post('internal/leave-events')
+  @Access('internal')
+  receive(@Body() event: Input) {
+    return this.deliver('leave', 'Open Leave to review the request.', event);
+  }
+  @Post('internal/training-events')
+  @Access('internal')
+  receiveTraining(@Body() event: Input) {
+    return this.deliver('training', 'Open Training to view the course.', event);
   }
   @Get('preferences')
   @Access('self')
@@ -80,7 +88,7 @@ class Notification {
       [user],
     );
     const rows = await this.db.query(
-      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender='leave' THEN 'leave' ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
+      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender IN ('leave','training') THEN sender ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
       [user, paging.limit, paging.offset],
     );
     return { ...envelope(rows, Number(total), paging), unreadCount: Number(unread) };

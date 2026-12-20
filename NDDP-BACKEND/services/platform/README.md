@@ -82,4 +82,11 @@ enrolments at `GET /api/v1/enrollments`, and see archived courses with `?status=
 `PATCH /api/v1/enrollments/:id/status` takes `WITHDRAWN` from the enrolled person, or
 `COMPLETED` with an optional `score` (0–100) from a different manager. Only active enrolments
 hold a seat, and seats are allocated one at a time per course. Production starts with no
-courses. Sessions, attendance, certificates, approvals and notifications are not implemented.
+courses. Sessions, attendance, certificates and approvals are not implemented.
+
+Like Leave, Training needs INTERNAL_SERVICE_KEY plus AUTHORIZATION_SERVICE_URL,
+AUDIT_SERVICE_URL and NOTIFICATION_SERVICE_URL. Every course and enrolment change is
+written to an outbox in the same transaction and forwarded to Audit by a background worker,
+which retries failed deliveries. Enrolment, completion and withdrawal also notify the enrolled
+person in-app, and new enrolments notify everyone holding training.manage. A database created
+by the first Training release gains the outbox table through a migration on startup.

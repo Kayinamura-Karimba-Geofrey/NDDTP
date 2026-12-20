@@ -2,8 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './test-helper.js';
 import { training } from './dist/training.js';
+import { database } from './dist/platform.js';
 test('training catalog, seat limits, separation of duties and closed enrolments', async (t) => {
-  const get = await fixture(t, training);
+  // Start from the first release's schema so the events upgrade runs on an existing database.
+  const released = await database(
+    { ...training, upgrades: [] },
+    process.env.TEST_DATABASE_URL ?? '',
+  ).initialize();
+  await released.runMigrations();
+  const db = released;
+  t.after(() => db.destroy());
+  const get = await fixture(t, training, 'internal'.repeat(5));
   const hr = { sub: 'manager', email: 'manager@example.test', permissions: ['training.manage'] };
   const staff = { sub: 'employee', email: 'employee@example.test' };
   const other = { sub: 'colleague' };
@@ -97,4 +106,35 @@ test('training catalog, seat limits, separation of duties and closed enrolments'
   assert.ok(!visible.data.some((c) => c.id === item.id));
   const archived = await (await get('/courses?status=ALL', hr)).json();
   assert.equal(archived.data.find((c) => c.id === item.id).status, 'ARCHIVED');
+
+  const recorded = await db.query(
+    'SELECT action,actor,owner,reference,title,delivered FROM training_events ORDER BY sequence',
+  );
+  assert.deepEqual(
+    recorded.map((e) => e.action),
+    [
+      'course_created',
+      'enrolled',
+      'enrolled',
+      'completed',
+      'enrolled',
+      'withdrawn',
+      'course_archived',
+    ],
+  );
+  assert.ok(recorded.every((e) => e.delivered === null));
+  const completion = recorded.find((e) => e.action === 'completed');
+  assert.deepEqual(
+    { ...completion, delivered: undefined },
+    {
+      action: 'completed',
+      actor: 'manager',
+      owner: 'employee',
+      reference: seat.id,
+      title: 'Training DRILL-1 completed',
+      delivered: undefined,
+    },
+  );
+  assert.equal(recorded[0].owner, null);
+  assert.equal(recorded[0].reference, 'DRILL-1');
 });

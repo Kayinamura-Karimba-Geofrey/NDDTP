@@ -53,17 +53,25 @@ class Authorization {
       computedAt: new Date().toISOString(),
     };
   }
-  @Get('internal/leave-approvers')
-  @Access('internal')
-  async leaveApprovers() {
+  private async holders(permission: string) {
     const roles = Object.keys(policy).filter((code) =>
-      policy[code].some((p) => p === '*' || p === 'leave.approve'),
+      policy[code].some((p) => p === '*' || p === permission),
     );
     const rows: { userId: string }[] = await this.db.query(
       'SELECT DISTINCT "userId" FROM assignments WHERE "roleCode"=ANY($1)',
       [roles],
     );
     return rows.map((r) => r.userId);
+  }
+  @Get('internal/leave-approvers')
+  @Access('internal')
+  leaveApprovers() {
+    return this.holders('leave.approve');
+  }
+  @Get('internal/training-managers')
+  @Access('internal')
+  trainingManagers() {
+    return this.holders('training.manage');
   }
   @Get('authorization/me/permissions') @Access('self') self(@Subject() id: string) {
     return this.effective(id);

@@ -42,7 +42,7 @@ export function configure(env) {
   env.DB_SSL_REJECT_UNAUTHORIZED = 'true';
   if (required(env, 'JWT_ACCESS_SECRET').length < 32) throw Error('Short JWT secret');
   if (
-    ['audit', 'notification', 'leave', 'auth', 'authorization'].includes(service) &&
+    ['audit', 'notification', 'leave', 'training', 'auth', 'authorization'].includes(service) &&
     required(env, 'INTERNAL_SERVICE_KEY').length < 32
   )
     throw Error('Short internal service secret');
@@ -59,7 +59,7 @@ export function configure(env) {
     if (redis.username) env.REDIS_USERNAME = decodeURIComponent(redis.username);
     return 'services/auth-service/dist/main.js';
   }
-  if (service === 'leave') {
+  if (service === 'leave' || service === 'training') {
     env.AUTHORIZATION_SERVICE_URL = privateBase(required(env, 'AUTHORIZATION_HOSTPORT'));
     env.NOTIFICATION_SERVICE_URL = privateBase(required(env, 'NOTIFICATION_HOSTPORT'));
     env.AUDIT_SERVICE_URL = privateBase(required(env, 'AUDIT_HOSTPORT'));

@@ -11,7 +11,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import {
   Access,
@@ -22,6 +22,7 @@ import {
   pagination,
   envelope,
 } from './platform.js';
+import { enqueue, outboxTable, startOutbox } from './outbox.js';
 
 type Input = Record<string, unknown>;
 type QueryParams = Record<string, string>;
@@ -42,6 +43,25 @@ CREATE UNIQUE INDEX training_one_active ON training_enrollments("courseId","user
 CREATE INDEX training_owner ON training_enrollments("userId","enrolledAt");
 CREATE INDEX training_roster ON training_enrollments("courseId",status);
 `;
+const events = 'training_events';
+// Course events go to Audit only. Enrolment events also notify the enrolled person,
+// and training managers hear about new enrolments.
+function record(
+  tx: EntityManager,
+  action: string,
+  actor: string,
+  reference: string,
+  code: string,
+  owner?: string,
+) {
+  return enqueue(tx, events, {
+    action,
+    actor,
+    reference,
+    owner,
+    title: 'Training ' + code + ' ' + action.replaceAll('_', ' '),
+  });
+}
 function text(value: unknown, max = 200) {
   if (typeof value !== 'string' || !value.trim() || value.length > max)
     throw new BadRequestException('Invalid or missing text field');
@@ -95,26 +115,39 @@ class Training {
     @Identity() actor: IdentityInfo,
     @Body() body: Input,
   ) {
-    const [item] = await this.db.query(
-      `INSERT INTO training_courses(id,code,title,category,"deliveryMode","durationDays",capacity,description,"createdBy")
+    const fields = course(body);
+    return this.db.transaction(async (tx) => {
+      const [item] = await tx.query(
+        `INSERT INTO training_courses(id,code,title,category,"deliveryMode","durationDays",capacity,description,"createdBy")
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING *`,
-      [randomUUID(), ...course(body), actor.id],
-    );
-    if (!item) throw new ConflictException('Course code already exists');
-    return { ...item, enrolledCount: 0 };
+        [randomUUID(), ...fields, actor.id],
+      );
+      if (!item) throw new ConflictException('Course code already exists');
+      await record(tx, 'course_created', actor.id, item.code, item.code);
+      return { ...item, enrolledCount: 0 };
+    });
   }
-  @Patch('courses/:id') @Access('training.manage') async edit(
+  @Patch('courses/:id') @Access('training.manage') edit(
+    @Identity() actor: IdentityInfo,
     @Param('id') id: string,
     @Body() body: Input,
   ) {
-    if (body?.status !== 'ARCHIVED' && body?.status !== 'ACTIVE')
+    const status = body?.status;
+    if (status !== 'ARCHIVED' && status !== 'ACTIVE')
       throw new BadRequestException('Set status to ACTIVE or ARCHIVED');
-    const [rows] = await this.db.query(
-      'UPDATE training_courses SET status=$2 WHERE id=$1 RETURNING id',
-      [id, body.status],
-    );
-    if (!rows.length) throw new NotFoundException();
-    return (await this.db.query(catalog + ' WHERE c.id=$1', [id]))[0];
+    return this.db.transaction(async (tx) => {
+      const [item] = await tx.query(
+        'SELECT code,status FROM training_courses WHERE id=$1 FOR UPDATE',
+        [id],
+      );
+      if (!item) throw new NotFoundException();
+      if (item.status !== status) {
+        await tx.query('UPDATE training_courses SET status=$2 WHERE id=$1', [id, status]);
+        const action = status === 'ARCHIVED' ? 'course_archived' : 'course_reopened';
+        await record(tx, action, actor.id, item.code, item.code);
+      }
+      return (await tx.query(catalog + ' WHERE c.id=$1', [id]))[0];
+    });
   }
   @Get('enrollments/me') @Access('self') mine(
     @Identity() person: IdentityInfo,
@@ -148,7 +181,7 @@ class Training {
     return this.db.transaction(async (tx) => {
       // Locking the course serializes seat allocation for simultaneous enrolments.
       const [item] = await tx.query(
-        'SELECT status,capacity FROM training_courses WHERE id=$1 FOR UPDATE',
+        'SELECT code,status,capacity FROM training_courses WHERE id=$1 FOR UPDATE',
         [courseId],
       );
       if (!item) throw new NotFoundException('Course not found');
@@ -165,6 +198,7 @@ class Training {
         `INSERT INTO training_enrollments(id,"courseId","userId","userName",status) VALUES($1,$2,$3,$4,'ENROLLED')`,
         [id, courseId, person.id, person.email],
       );
+      await record(tx, 'enrolled', person.id, id, item.code, person.id);
       return (await tx.query(selection + ' WHERE e.id=$1', [id]))[0];
     });
   }
@@ -196,7 +230,9 @@ class Training {
           : `UPDATE training_enrollments SET status='COMPLETED',"completedAt"=now(),"completedBy"=$2,score=$3 WHERE id=$1`,
         status === 'WITHDRAWN' ? [id] : [id, actor.email, score],
       );
-      return (await tx.query(selection + ' WHERE e.id=$1', [id]))[0];
+      const result = (await tx.query(selection + ' WHERE e.id=$1', [id]))[0];
+      await record(tx, status.toLowerCase(), actor.id, id, result.courseCode, item.userId);
+      return result;
     });
   }
 }
@@ -206,6 +242,22 @@ export const training: Service = {
   controller: Training,
   schema,
   tables: ['training_courses', 'training_enrollments'],
+  internal: true,
+  upgrades: [
+    {
+      name: 'Events',
+      up: outboxTable(events, 'title text NOT NULL,'),
+      down: 'DROP TABLE ' + events,
+    },
+  ],
+  worker: (db) =>
+    startOutbox(db, {
+      table: events,
+      source: 'training',
+      notify: 'training-events',
+      title: (event) => event.title ?? 'Training update',
+      reviewers: (event) => (event.action === 'enrolled' ? 'training-managers' : undefined),
+    }),
   async seed(db) {
     await db.query(
       `INSERT INTO training_courses(id,code,title,category,"deliveryMode","durationDays",capacity,description,"createdBy")

@@ -37,6 +37,8 @@ export interface Service {
   schema: string;
   tables: string[];
   internal?: boolean;
+  // Later schema changes, applied in order after the initial schema. Never edit one once released.
+  upgrades?: { name: string; up: string; down: string }[];
   worker?: (db: DataSource) => void;
   seed?: (manager: EntityManager, user: Seed) => Promise<void>;
 }
@@ -102,10 +104,22 @@ export function database(service: Service, url: string) {
         await runner.query('DROP TABLE "' + table + '"');
     }
   }
+  const upgrades = (service.upgrades ?? []).map(({ name, up, down }, index) => {
+    if (!/^[A-Za-z]+$/.test(name)) throw Error('Invalid upgrade name');
+    return class {
+      name = service.name + name + (1790000000001 + index);
+      async up(runner: QueryRunner) {
+        await runner.query(up);
+      }
+      async down(runner: QueryRunner) {
+        await runner.query(down);
+      }
+    };
+  });
   return new DataSource({
     type: 'postgres',
     url,
-    migrations: [InitialSchema],
+    migrations: [InitialSchema, ...upgrades],
     migrationsTableName: service.name + '_migrations',
     synchronize: false,
   });
