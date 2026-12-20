@@ -33,8 +33,7 @@ function compose(s) {
     ...(s.internal ? ['      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}'] : []),
     ...(s.delivery
       ? ['authorization', 'audit', 'notification'].map(
-          (peer) =>
-            `      ${peer.toUpperCase()}_SERVICE_URL: http://${peer}:${port(peer)}/api/v1`,
+          (peer) => `      ${peer.toUpperCase()}_SERVICE_URL: http://${peer}:${port(peer)}/api/v1`,
         )
       : []),
   ];
@@ -85,9 +84,7 @@ const regions = {
   },
   '../render.production.yaml': {
     services: lines(generated, render),
-    'gateway-urls': lines(services, (s) =>
-      hostport('SERVICE_URL_' + s.name.toUpperCase(), s.name),
-    ),
+    'gateway-urls': lines(services, (s) => hostport('SERVICE_URL_' + s.name.toUpperCase(), s.name)),
   },
 };
 function fill(text, file, blocks) {
