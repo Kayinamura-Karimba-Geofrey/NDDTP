@@ -375,6 +375,67 @@ export async function verifyBrowser(gateway, served = false) {
         .waitFor();
       assert.deepEqual(errors, []);
       console.log('Passed inventory warehouse, item, receipt, request fulfilment and low stock');
+      const plate = crypto.randomUUID().slice(0, 6).toUpperCase();
+      await page.goto('/fleet/registry');
+      const vehicleField = scoped('Add vehicle');
+      for (const [name, value] of [
+        ['fleetNumber', 'BF-' + plate],
+        ['registration', 'B' + plate],
+        ['type', 'Pickup'],
+        ['make', 'Toyota'],
+        ['model', 'Hilux'],
+        ['year', '2023'],
+        ['seats', '4'],
+        ['odometer', '500'],
+      ])
+        await vehicleField(name).fill(value);
+      await button('Add vehicle').click();
+      await page
+        .locator('article')
+        .filter({ hasText: 'BF-' + plate })
+        .waitFor();
+      // datetime-local takes local wall-clock time without seconds.
+      const local = (hours) => {
+        const d = new Date(Date.now() + hours * 3_600_000);
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      };
+      const destination = 'Browser destination ' + plate;
+      await employee.goto('/fleet/dashboard');
+      await employee.locator('[name="destination"]').fill(destination);
+      await employee.locator('[name="purpose"]').fill('Browser trip purpose');
+      await employee.locator('[name="passengers"]').fill('2');
+      await employee.locator('[name="startAt"]').fill(local(20));
+      await employee.locator('[name="endAt"]').fill(local(23));
+      await employee.getByRole('button', { name: 'Submit trip request' }).click();
+      const journey = employee.locator('article').filter({ hasText: destination });
+      await journey.getByText(/^PENDING ·/).waitFor();
+      await page.goto('/fleet/approvals');
+      const pendingTrip = page.locator('article').filter({ hasText: destination });
+      await pendingTrip.getByText('Decide').click();
+      await pendingTrip.getByLabel('Decision').selectOption('APPROVED');
+      await pendingTrip
+        .locator('[name="vehicleId"] option')
+        .filter({ hasText: 'BF-' + plate })
+        .waitFor({ state: 'attached' });
+      await pick(pendingTrip.locator('[name="vehicleId"]'), 'BF-' + plate);
+      await pendingTrip.getByLabel('Driver').fill('Browser driver');
+      await pendingTrip.getByRole('button', { name: 'Confirm decision' }).click();
+      await pendingTrip.waitFor({ state: 'detached' });
+      await employee.reload();
+      await journey.getByText(/^APPROVED ·/).waitFor();
+      await journey
+        .getByText('Vehicle BF-' + plate + ' · B' + plate + ' · driver Browser driver')
+        .waitFor();
+      await page.goto('/fleet/scheduling');
+      const outbound = page.locator('article').filter({ hasText: destination });
+      await outbound.getByLabel('Odometer at return').fill('640');
+      await outbound.getByRole('button', { name: 'Record return' }).click();
+      await outbound.waitFor({ state: 'detached' });
+      await employee.reload();
+      await journey.getByText(/^COMPLETED ·/).waitFor();
+      await journey.getByText('Odometer 500 → 640 km').waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed fleet vehicle, trip request, vehicle assignment and return');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

@@ -89,6 +89,7 @@ function Overview({ service }: { service?: Domain }) {
             ['/recruitment/dashboard', 'Open vacancies'],
             ['/welfare/dashboard', 'My welfare'],
             ['/inventory/dashboard', 'Stock requests'],
+            ['/fleet/dashboard', 'My trips'],
             ['/auth/security', 'Account security'],
             ['/auth/sessions', 'Sessions'],
             ['/auth/login-history', 'Login history'],
