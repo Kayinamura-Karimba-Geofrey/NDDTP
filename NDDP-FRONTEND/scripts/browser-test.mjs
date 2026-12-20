@@ -537,12 +537,38 @@ export async function verifyBrowser(gateway, served = false) {
       await setRole(manager, 'FINANCE_MANAGER', true);
       await setRole(payer, 'FINANCE_OFFICER', true);
       const invoiceNumber = 'BRW-' + tag;
+      // The admin opens a cost centre and gives it exactly the invoice's amount.
+      const centreCode = 'BC-' + tag;
+      await page.goto('/finance/cost-centers');
+      const centreField = scoped('Add a cost centre');
+      await centreField('code').fill(centreCode);
+      await centreField('name').fill('Browser centre');
+      await button('Add cost centre').click();
+      await page
+        .locator('article')
+        .filter({ hasText: centreCode })
+        .getByText('Open', { exact: true })
+        .waitFor();
+      await page.goto('/finance/budget-monitoring');
+      const budgetField = scoped('Set a budget for');
+      await budgetField('costCentreId')
+        .locator('option', { hasText: centreCode })
+        .waitFor({ state: 'attached' });
+      await pick(budgetField('costCentreId'), centreCode);
+      await budgetField('amount').fill('1650');
+      await button('Save budget').click();
+      const centreBudget = page.locator('article').filter({ hasText: centreCode });
+      await centreBudget.getByText('Available RWF 1,650').waitFor();
       await page.goto('/finance/invoices');
       const invoiceField = scoped('Record a supplier invoice');
       await invoiceField('orderId')
         .locator('option', { hasText: itemName })
         .waitFor({ state: 'attached' });
       await pick(invoiceField('orderId'), itemName);
+      await invoiceField('costCentreId')
+        .locator('option', { hasText: centreCode })
+        .waitFor({ state: 'attached' });
+      await pick(invoiceField('costCentreId'), centreCode);
       await invoiceField('invoiceNumber').fill(invoiceNumber);
       await invoiceField('invoiceDate').fill(new Date().toISOString().slice(0, 10));
       await invoiceField('quantity').fill('3');
@@ -568,12 +594,16 @@ export async function verifyBrowser(gateway, served = false) {
       await page.reload();
       await booked.getByText(/^PAID · EXCEPTION/).waitFor();
       await booked.getByText('Comments: Agreed delivery surcharge').waitFor();
+      await booked.getByText('Charged to ' + centreCode).waitFor();
+      await page.goto('/finance/budget-monitoring');
+      await centreBudget.getByText('Reserved RWF 0 · spent RWF 1,650').waitFor();
+      await centreBudget.getByText('Available RWF 0').waitFor();
       await setRole(manager, 'FINANCE_MANAGER', false);
       await setRole(payer, 'FINANCE_OFFICER', false);
       await financeApprover.close();
       await payerPage.close();
       assert.deepEqual(errors, []);
-      console.log('Passed finance invoice exception, approval and payment');
+      console.log('Passed finance budget, invoice exception, approval and payment');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );
