@@ -15,9 +15,14 @@ Run npm run user on port 3003. GET /api/v1/users/me uses the token subject.
 Reading /users, /users/:id and /departments requires users.read or SUPER_ADMIN.
 Provision profiles with IDs matching Auth userId. Department codes serve as display names until an organization directory is available.
 
-Run npm run authorization on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization. Keep /internal routes private.
-Provision assignments by userId and roleCode in PostgreSQL. The policy in src/authorization.ts grants no directory access to ordinary employees.
-Only the demo seed creates initial roles automatically. Changes to assignments take effect for API access when a new token is issued.
+Run npm run authorization on port 3002. Set INTERNAL_SERVICE_KEY (32+ characters) in both Auth and Authorization, and the
+Authorization, Audit and Notification URLs as for Leave. Keep /internal routes private.
+Insert the first SUPER_ADMIN assignment by userId and roleCode in PostgreSQL; only the demo seed creates roles automatically.
+After that, super administrators grant roles with `POST /api/v1/assignments` (`userId`, `roleCode`) and revoke them with
+`POST /api/v1/assignments/revoke`, also from a user's page in the web app. Nobody changes their own roles, the last
+SUPER_ADMIN cannot be revoked, and every change goes to Audit and notifies the user. The policy in src/authorization.ts
+grants no directory access to ordinary employees. Changes take effect for API access when a new token is issued, so a
+revoked role stays usable until the user's current access token expires (15 minutes by default).
 
 Run npm run audit on port 3005 with INTERNAL_SERVICE_KEY. In Auth set AUDIT_SERVICE_URL=http://127.0.0.1:3005/api/v1
 to forward event metadata. Delivery is best effort with a 1.5 second timeout and no retries.

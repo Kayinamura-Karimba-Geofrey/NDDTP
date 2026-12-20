@@ -67,6 +67,21 @@ services:
       name: nddtp-production-auth
       property: hostport
   - fromGroup: nddtp-production-internal
+  - key: AUTHORIZATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-authorization
+      property: hostport
+  - key: AUDIT_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-audit
+      property: hostport
+  - key: NOTIFICATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-notification
+      property: hostport
 - type: pserv
   name: nddtp-production-user
   runtime: docker

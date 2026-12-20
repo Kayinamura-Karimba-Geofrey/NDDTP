@@ -476,6 +476,43 @@ export async function verify(url) {
   }
   assert.ok(routed, 'fleet audit and notifications');
   console.log('Passed fleet vehicles, booking conflicts, trip lifecycle, audit and notifications');
+  // Role administration: a granted role applies from the user's next access token.
+  const clerk = DEMO_USERS.filter((u) => u.roleCode === 'EMPLOYEE')[1];
+  let clerkSession = await login(clerk);
+  const role = { userId: clerk.id, roleCode: 'STOREKEEPER' };
+  await call('authorization/assignments', employeeToken, role, 403);
+  await call('authorization/assignments', officer.accessToken, role, 403);
+  await call(
+    'authorization/assignments',
+    token,
+    { userId: profile.id, roleCode: 'HR_MANAGER' },
+    403,
+  );
+  await call('inventory/stock-levels', clerkSession.accessToken, undefined, 403);
+  await call('authorization/assignments', token, role, 201);
+  await call('authorization/assignments', token, role, 409);
+  const renew = async () =>
+    (clerkSession = await call('auth/auth/refresh', null, {
+      refreshToken: clerkSession.refreshToken,
+    }));
+  await renew();
+  await call('inventory/stock-levels', clerkSession.accessToken);
+  await call('authorization/assignments/revoke', token, role, 201);
+  await renew();
+  await call('inventory/stock-levels', clerkSession.accessToken, undefined, 403);
+  let announced = false;
+  for (let i = 0; i < 25 && !announced; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', clerkSession.accessToken);
+    announced =
+      logs.data.some((r) => r.action === 'authorization.role_granted' && r.userId === profile.id) &&
+      logs.data.some((r) => r.action === 'authorization.role_revoked') &&
+      notices.data.some((r) => r.title === 'Role STOREKEEPER granted') &&
+      notices.data.some((r) => r.title === 'Role STOREKEEPER revoked');
+    if (!announced) await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(announced, 'role change audit and notifications');
+  console.log('Passed role grant and revocation, token refresh, audit and notifications');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,

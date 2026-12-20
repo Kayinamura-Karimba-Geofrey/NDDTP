@@ -1,6 +1,28 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Access, Subject, Service, start, pagination, envelope } from './platform.js';
+import {
+  Access,
+  Identity,
+  IdentityInfo,
+  Subject,
+  Service,
+  start,
+  pagination,
+  envelope,
+} from './platform.js';
+import { enqueue, outboxTable, startOutbox } from './outbox.js';
+const events = 'authorization_events';
 const policy: Record<string, string[]> = {
   SUPER_ADMIN: ['*'],
   PLATFORM_ADMIN: ['users.read', 'authorization.read', 'audit.read', 'notification.manage'],
@@ -23,6 +45,19 @@ const policy: Record<string, string[]> = {
   RECRUITMENT_OFFICER: ['recruitment.manage'],
 };
 type Filters = Record<string, string>;
+// Validates an assignment change. Nobody changes their own roles, so an administrator cannot
+// escalate or lock themselves out.
+function change(actor: IdentityInfo, body: Record<string, unknown>) {
+  const userId = body?.userId,
+    roleCode = body?.roleCode;
+  if (typeof userId !== 'string' || !userId.trim() || userId.length > 64)
+    throw new BadRequestException('Invalid user');
+  if (typeof roleCode !== 'string' || !Object.hasOwn(policy, roleCode))
+    throw new BadRequestException('Unknown role');
+  if (userId === actor.id)
+    throw new ForbiddenException('Another administrator must change your roles');
+  return { userId, roleCode };
+}
 function catalog<T extends { code: string; name: string; status: string; module?: string }>(
   query: Filters,
   items: T[],
@@ -115,6 +150,55 @@ class Authorization {
       [id ?? null],
     );
   }
+  // authorization.manage is held only through SUPER_ADMIN's wildcard. Changes apply when the user's
+  // next access token is issued, within the access token lifetime.
+  @Post('assignments')
+  @Access('authorization.manage')
+  grant(@Identity() actor: IdentityInfo, @Body() body: Record<string, unknown>) {
+    const { userId, roleCode } = change(actor, body);
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.query(
+        `INSERT INTO assignments("userId","roleCode") VALUES($1,$2) ON CONFLICT DO NOTHING
+ RETURNING *,'ACTIVE' AS status,replace("roleCode",'_',' ') AS "roleName"`,
+        [userId, roleCode],
+      );
+      if (!row) throw new ConflictException('The user already holds this role');
+      await enqueue(tx, events, {
+        action: 'role_granted',
+        actor: actor.id,
+        reference: roleCode,
+        owner: userId,
+      });
+      return row;
+    });
+  }
+  @Post('assignments/revoke')
+  @Access('authorization.manage')
+  revoke(@Identity() actor: IdentityInfo, @Body() body: Record<string, unknown>) {
+    const { userId, roleCode } = change(actor, body);
+    return this.db.transaction(async (tx) => {
+      // Serialize revocations so two administrators cannot remove each other at once.
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext('authorization_assignments'))");
+      const [rows] = await tx.query(
+        'DELETE FROM assignments WHERE "userId"=$1 AND "roleCode"=$2 RETURNING id',
+        [userId, roleCode],
+      );
+      if (!rows.length) throw new NotFoundException('The user does not hold this role');
+      if (roleCode === 'SUPER_ADMIN') {
+        const [{ left }] = await tx.query(
+          `SELECT count(*)::int AS left FROM assignments WHERE "roleCode"='SUPER_ADMIN'`,
+        );
+        if (!left) throw new ConflictException('At least one super administrator must remain');
+      }
+      await enqueue(tx, events, {
+        action: 'role_revoked',
+        actor: actor.id,
+        reference: roleCode,
+        owner: userId,
+      });
+      return { userId, roleCode, status: 'REVOKED' };
+    });
+  }
   @Get('roles')
   @Access('authorization.read')
   async roles(@Query() q: Filters) {
@@ -160,6 +244,15 @@ export const authorization: Service = {
   port: 3002,
   internal: true,
   tables: ['assignments'],
+  upgrades: [{ name: 'Events', up: outboxTable(events), down: 'DROP TABLE ' + events }],
+  worker: (db) =>
+    startOutbox(db, {
+      table: events,
+      source: 'authorization',
+      notify: 'authorization-events',
+      title: (event) =>
+        'Role ' + event.reference.replaceAll('_', ' ') + ' ' + event.action.replace('role_', ''),
+    }),
   schema: `CREATE TABLE assignments(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,"userId" text NOT NULL,"roleCode" text NOT NULL,"assignedAt" timestamptz DEFAULT now(),UNIQUE("userId","roleCode"))`,
   async seed(db, user) {
     await db.query(
