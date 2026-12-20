@@ -54,6 +54,11 @@ class Notification {
   receiveAuthorization(@Body() event: Input) {
     return this.deliver('authorization', 'Sign in again for the change to take effect.', event);
   }
+  @Post('internal/finance-events')
+  @Access('internal')
+  receiveFinance(@Body() event: Input) {
+    return this.deliver('finance', 'Open Finance to view the invoice.', event);
+  }
   @Post('internal/procurement-events')
   @Access('internal')
   receiveProcurement(@Body() event: Input) {
@@ -123,7 +128,7 @@ class Notification {
       [user],
     );
     const rows = await this.db.query(
-      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender IN ('leave','training','performance','recruitment','welfare','inventory','fleet','authorization','procurement') THEN sender ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
+      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender IN ('leave','training','performance','recruitment','welfare','inventory','fleet','authorization','procurement','finance') THEN sender ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
       [user, paging.limit, paging.offset],
     );
     return { ...envelope(rows, Number(total), paging), unreadCount: Number(unread) };

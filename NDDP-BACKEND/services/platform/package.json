@@ -21,7 +21,8 @@
     "welfare": "node dist/welfare.js",
     "inventory": "node dist/inventory.js",
     "fleet": "node dist/fleet.js",
-    "procurement": "node dist/procurement.js"
+    "procurement": "node dist/procurement.js",
+    "finance": "node dist/finance.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

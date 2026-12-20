@@ -266,3 +266,22 @@ them at `POST /internal/receipts` once per receipt, even if the outbox resends, 
 even if the item or warehouse was retired or closed after the delivery was checked. Requisition and
 order events notify the requester, and new requisitions notify approvers; justifications never
 leave the service. Planning, tenders, bids, contracts and invoice matching are not implemented.
+
+## Finance
+
+Run `npm run finance` on port 3020 with a dedicated database, the same internal key and service
+URLs as Leave, and `PROCUREMENT_SERVICE_URL`. Finance covers accounts payable; amounts are whole
+Rwandan francs. FINANCE_OFFICER holds finance.manage and finance.pay; FINANCE_MANAGER holds
+finance.manage and finance.approve.
+
+`GET /api/v1/billable-orders` lists Procurement orders with delivered goods not yet invoiced.
+`POST /api/v1/invoices` records a supplier invoice (`orderId`, `invoiceNumber`, `invoiceDate`,
+`quantity`, `unitPrice`). Invoices for one order never cover more units than were delivered, and
+a supplier's invoice number is recorded once. An invoice priced as on the order is MATCHED;
+otherwise it is an EXCEPTION, listed first, and approving it requires `comments` explaining why.
+`PATCH /api/v1/invoices/:id` takes APPROVED or REJECTED (finance.approve, from
+`GET /api/v1/invoices/pending`), then PAID with a `paymentReference` (finance.pay, from
+`GET /api/v1/invoices/payable`). Whoever records, approves and pays an invoice must be three
+different people. `GET /api/v1/summary` totals invoices by status. Each step goes to Audit and
+notifies the recorder; approvers hear of new invoices and payers of approved ones. Budgets, cost
+centres, commitments, receivables and revenue are not implemented.

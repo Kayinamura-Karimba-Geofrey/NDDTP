@@ -584,6 +584,60 @@ export async function verify(url) {
   console.log(
     'Passed procurement duties, purchase order, delivery into inventory, audit and notifications',
   );
+  // Finance: the clerk records, the department manager approves, the admin pays.
+  const managerUser = DEMO_USERS.find((u) => u.roleCode === 'DEPARTMENT_MANAGER');
+  const financeRoles = [
+    { userId: clerk.id, roleCode: 'FINANCE_OFFICER' },
+    { userId: managerUser.id, roleCode: 'FINANCE_MANAGER' },
+  ];
+  await call('finance/billable-orders', clerkSession.accessToken, undefined, 403);
+  for (const grant of financeRoles) await call('authorization/assignments', token, grant, 201);
+  await renew();
+  const approverSession = await call('auth/auth/refresh', null, {
+    refreshToken: officer.refreshToken,
+  });
+  const billable = await call('finance/billable-orders', clerkSession.accessToken);
+  assert.equal(billable.find((o) => o.id === po.id).uninvoiced, 5);
+  const bill = {
+    orderId: po.id,
+    invoiceNumber: 'INT-' + tag,
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    quantity: 5,
+    unitPrice: 900,
+  };
+  await call('finance/invoices', employeeToken, bill, 403);
+  await call('finance/invoices', clerkSession.accessToken, { ...bill, quantity: 6 }, 409);
+  const bookedInvoice = await call('finance/invoices', clerkSession.accessToken, bill, 201);
+  assert.deepEqual([bookedInvoice.match, bookedInvoice.amount], ['MATCHED', 4500]);
+  await call('finance/invoices', clerkSession.accessToken, bill, 409);
+  const invoicePath = 'finance/invoices/' + bookedInvoice.id;
+  await call(invoicePath, clerkSession.accessToken, { status: 'APPROVED' }, 403, 'PATCH');
+  await call(invoicePath, approverSession.accessToken, { status: 'APPROVED' }, 200, 'PATCH');
+  const payment = { status: 'PAID', paymentReference: 'TRX-' + tag };
+  await call(invoicePath, clerkSession.accessToken, payment, 403, 'PATCH');
+  await call(invoicePath, approverSession.accessToken, payment, 403, 'PATCH');
+  const settled = await call(invoicePath, token, payment, 200, 'PATCH');
+  assert.equal(settled.status, 'PAID');
+  let settledNotices = false;
+  for (let i = 0; i < 25 && !settledNotices; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', clerkSession.accessToken);
+    const approverInbox = await call(
+      'notification/notifications/inbox',
+      approverSession.accessToken,
+    );
+    const ref = bookedInvoice.reference;
+    settledNotices =
+      logs.data.some((r) => r.action === 'finance.invoice_paid' && r.correlationId === ref) &&
+      notices.data.some((r) => r.title === 'Invoice ' + ref + ' paid') &&
+      approverInbox.data.some((r) => r.title === 'Invoice ' + ref + ' recorded');
+    if (settledNotices) assert.ok(!JSON.stringify([logs, notices]).includes('INT-' + tag));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(settledNotices, 'finance audit and notifications');
+  for (const grant of financeRoles)
+    await call('authorization/assignments/revoke', token, grant, 201);
+  console.log('Passed finance invoice matching, approval, payment, audit and notifications');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -634,6 +688,7 @@ export async function verify(url) {
     'inventory/requests/me',
     'fleet/trips/me',
     'procurement/requisitions/me',
+    'finance/invoices',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

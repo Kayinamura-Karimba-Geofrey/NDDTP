@@ -10,7 +10,6 @@ import {
   Patch,
   Post,
   Query,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID } from 'node:crypto';
@@ -24,6 +23,7 @@ import {
   envelope,
 } from './platform.js';
 import { enqueue, outboxTable, startOutbox } from './outbox.js';
+import { lookup } from './peers.js';
 
 type Input = Record<string, unknown>;
 type QueryParams = Record<string, string>;
@@ -73,27 +73,7 @@ type Event = { action: string; reference: string; owner?: string; payload?: Inpu
 function record(tx: EntityManager, actor: string, event: Event) {
   return enqueue(tx, events, { ...event, actor });
 }
-// Reads an Inventory record over the private network. Missing records are the caller's error;
-// an unreachable Inventory is a temporary failure.
-async function inventory(path: string) {
-  const base = process.env.INVENTORY_SERVICE_URL;
-  if (!base || !process.env.INTERNAL_SERVICE_KEY)
-    throw new ServiceUnavailableException('Inventory is not configured');
-  let response: Response;
-  try {
-    response = await fetch(base.replace(/\/$/, '') + '/internal/' + path, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(3000),
-      headers: { 'x-internal-service-key': process.env.INTERNAL_SERVICE_KEY },
-    });
-  } catch {
-    throw new ServiceUnavailableException('Inventory is unavailable; try again');
-  }
-  if (response.status === 404) throw new BadRequestException('Unknown inventory record');
-  if (!response.ok) throw new ServiceUnavailableException('Inventory is unavailable; try again');
-  const body = await response.json();
-  return (body?.success ? body.data : body) as Record<string, string>;
-}
+const inventory = (path: string) => lookup<Record<string, string>>('inventory', path);
 const requisitions = `SELECT r.*,r.quantity*r."estimatedPrice" AS "estimatedTotal",o.id AS "orderId",o.reference AS "orderReference",
  o.status AS "orderStatus",o.received FROM procurement_requisitions r
  LEFT JOIN procurement_orders o ON o."requisitionId"=r.id AND o.status<>'CANCELLED'`;
@@ -103,6 +83,20 @@ const orders = `SELECT o.*,o.quantity*o."unitPrice" AS total,r.reference AS "req
 @Controller()
 class Procurement {
   constructor(private db: DataSource) {}
+  // Finance reads delivered orders to match supplier invoices. Only billing fields leave.
+  private billing = `SELECT o.id,o.reference,o.status,o.quantity,o.received,o."unitPrice"::float AS "unitPrice",
+ o."supplierId",s.code AS "supplierCode",s.name AS "supplierName",r.description,r.unit
+ FROM procurement_orders o JOIN procurement_suppliers s ON s.id=o."supplierId" JOIN procurement_requisitions r ON r.id=o."requisitionId"`;
+  @Get('internal/orders') @Access('internal') billable() {
+    return this.db.query(
+      this.billing + ' WHERE o.received>0 ORDER BY o."issuedAt" DESC,o.id LIMIT 200',
+    );
+  }
+  @Get('internal/orders/:id') @Access('internal') async billingOrder(@Param('id') id: string) {
+    const [order] = await this.db.query(this.billing + ' WHERE o.id=$1', [id]);
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
   @Get('suppliers') @Access('procurement.manage') suppliers(@Query('status') status?: string) {
     return this.db.query(
       'SELECT * FROM procurement_suppliers' +

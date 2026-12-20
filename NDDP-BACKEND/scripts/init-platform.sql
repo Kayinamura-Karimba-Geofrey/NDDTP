@@ -13,3 +13,4 @@ CREATE DATABASE nddtp_welfare;
 CREATE DATABASE nddtp_inventory;
 CREATE DATABASE nddtp_fleet;
 CREATE DATABASE nddtp_procurement;
+CREATE DATABASE nddtp_finance;
