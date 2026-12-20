@@ -456,14 +456,15 @@ export async function verifyBrowser(gateway, served = false) {
       console.log('Passed role grant and revocation from the user page');
       // Procurement: the department manager approves and, as a temporary storekeeper, receives.
       const manager = DEMO_USERS.find((u) => u.roleCode === 'DEPARTMENT_MANAGER');
-      const setStorekeeper = async (on) => {
-        await page.goto('/users/' + manager.id);
-        const held = page.getByRole('row').filter({ hasText: 'STOREKEEPER' });
+      const setRole = async (person, code, on) => {
+        await page.goto('/users/' + person.id);
+        const name = code.replaceAll('_', ' ');
+        const held = page.getByRole('row').filter({ hasText: name });
         if (on) {
           await page
-            .locator('[name="roleCode"] option', { hasText: 'STOREKEEPER' })
+            .locator('[name="roleCode"] option', { hasText: name })
             .waitFor({ state: 'attached' });
-          await page.locator('[name="roleCode"]').selectOption('STOREKEEPER');
+          await page.locator('[name="roleCode"]').selectOption(code);
           await button('Grant role').click();
           await held.waitFor();
         } else {
@@ -472,7 +473,7 @@ export async function verifyBrowser(gateway, served = false) {
           await held.waitFor({ state: 'detached' });
         }
       };
-      await setStorekeeper(true);
+      await setRole(manager, 'STOREKEEPER', true);
       const approverPage = await openPage();
       await login(approverPage, manager);
       const justification = 'Browser justification ' + tag;
@@ -527,10 +528,52 @@ export async function verifyBrowser(gateway, served = false) {
         if (!restocked) await page.waitForTimeout(500);
       }
       assert.ok(restocked, 'delivered stock in inventory');
-      await setStorekeeper(false);
+      await setRole(manager, 'STOREKEEPER', false);
       await approverPage.close();
       assert.deepEqual(errors, []);
       console.log('Passed procurement requisition, approval, order, delivery and restock');
+      // Finance: the admin records, the department manager approves, an employee pays.
+      const payer = DEMO_USERS.find((u) => u.roleCode === 'EMPLOYEE');
+      await setRole(manager, 'FINANCE_MANAGER', true);
+      await setRole(payer, 'FINANCE_OFFICER', true);
+      const invoiceNumber = 'BRW-' + tag;
+      await page.goto('/finance/invoices');
+      const invoiceField = scoped('Record a supplier invoice');
+      await invoiceField('orderId')
+        .locator('option', { hasText: itemName })
+        .waitFor({ state: 'attached' });
+      await pick(invoiceField('orderId'), itemName);
+      await invoiceField('invoiceNumber').fill(invoiceNumber);
+      await invoiceField('invoiceDate').fill(new Date().toISOString().slice(0, 10));
+      await invoiceField('quantity').fill('3');
+      await invoiceField('unitPrice').fill('550');
+      await button('Record invoice').click();
+      const booked = page.locator('article').filter({ hasText: invoiceNumber });
+      await booked.getByText(/^RECORDED · EXCEPTION/).waitFor();
+      const financeApprover = await openPage();
+      await login(financeApprover, manager);
+      await financeApprover.goto('/finance/approvals');
+      const toDecide = financeApprover.locator('article').filter({ hasText: invoiceNumber });
+      await toDecide.getByLabel('Decision').selectOption('APPROVED');
+      await toDecide.getByLabel('Comments').fill('Agreed delivery surcharge');
+      await toDecide.getByRole('button', { name: 'Confirm decision' }).click();
+      await toDecide.waitFor({ state: 'detached' });
+      const payerPage = await openPage();
+      await login(payerPage, payer);
+      await payerPage.goto('/finance/payments');
+      const toPay = payerPage.locator('article').filter({ hasText: invoiceNumber });
+      await toPay.getByLabel('Payment reference').fill('TRX-' + tag);
+      await toPay.getByRole('button', { name: 'Record payment' }).click();
+      await toPay.waitFor({ state: 'detached' });
+      await page.reload();
+      await booked.getByText(/^PAID · EXCEPTION/).waitFor();
+      await booked.getByText('Comments: Agreed delivery surcharge').waitFor();
+      await setRole(manager, 'FINANCE_MANAGER', false);
+      await setRole(payer, 'FINANCE_OFFICER', false);
+      await financeApprover.close();
+      await payerPage.close();
+      assert.deepEqual(errors, []);
+      console.log('Passed finance invoice exception, approval and payment');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

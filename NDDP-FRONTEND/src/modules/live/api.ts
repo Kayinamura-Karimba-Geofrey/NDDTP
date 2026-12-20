@@ -11,7 +11,8 @@ type Workflow =
   | 'welfare'
   | 'inventory'
   | 'fleet'
-  | 'procurement';
+  | 'procurement'
+  | 'finance';
 export type List = {
   unreadCount?: number;
   data: Row[];
