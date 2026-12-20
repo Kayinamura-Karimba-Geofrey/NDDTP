@@ -16,7 +16,8 @@
     "calendar": "node dist/calendar.js",
     "training": "node dist/training.js",
     "performance": "node dist/performance.js",
-    "leave": "node dist/leave.js"
+    "leave": "node dist/leave.js",
+    "recruitment": "node dist/recruitment.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

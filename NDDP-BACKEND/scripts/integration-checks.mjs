@@ -242,6 +242,76 @@ export async function verify(url) {
   console.log(
     'Passed performance objectives, reviewer pool, cycle closing, audit and notifications',
   );
+  const recruiter = await login(DEMO_USERS.find((u) => u.roleCode === 'RECRUITMENT_OFFICER'));
+  const closingDate = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+  const opening = {
+    title: 'Integration vacancy',
+    department: 'IT',
+    location: 'Kigali',
+    closingDate,
+  };
+  await call('recruitment/vacancies', employeeToken, opening, 403);
+  const vacancy = await call('recruitment/vacancies', recruiter.accessToken, opening, 201);
+  const openings = await call('recruitment/vacancies?limit=100', employeeToken);
+  assert.ok(openings.data.some((v) => v.id === vacancy.id));
+  const applied = await call(
+    'recruitment/applications',
+    employeeToken,
+    { vacancyId: vacancy.id, coverNote: 'Private cover note' },
+    201,
+  );
+  await call('recruitment/applications', employeeToken, { vacancyId: vacancy.id }, 409);
+  const candidate = {
+    vacancyId: vacancy.id,
+    candidateName: 'External Candidate',
+    candidateEmail: 'candidate-' + crypto.randomUUID().slice(0, 8) + '@example.test',
+  };
+  await call('recruitment/applications', employeeToken, candidate, 403);
+  const external = await call('recruitment/applications', recruiter.accessToken, candidate, 201);
+  await call('recruitment/applications', employeeToken, undefined, 403);
+  const stage = (id) => 'recruitment/applications/' + id + '/stage';
+  await call(stage(applied.id), employeeToken, { stage: 'SCREENING' }, 403, 'PATCH');
+  await call(stage(applied.id), recruiter.accessToken, { stage: 'OFFER' }, 409, 'PATCH');
+  for (const next of ['SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'])
+    await call(
+      stage(applied.id),
+      recruiter.accessToken,
+      { stage: next, note: 'Private note' },
+      200,
+      'PATCH',
+    );
+  await call(stage(external.id), recruiter.accessToken, { stage: 'SCREENING' }, 200, 'PATCH');
+  await call(stage(external.id), recruiter.accessToken, { stage: 'HIRED' }, 409, 'PATCH');
+  const all = await call('recruitment/vacancies?status=ALL&limit=100', recruiter.accessToken);
+  assert.equal(all.data.find((v) => v.id === vacancy.id).status, 'FILLED');
+  const trail = await call('recruitment/applications/' + applied.id + '/history', employeeToken);
+  assert.deepEqual(
+    trail.map((h) => h.toStage),
+    ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'],
+  );
+  assert.ok(!JSON.stringify(trail).includes('Private note'));
+  let recruited = false;
+  for (let i = 0; i < 25 && !recruited; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const recruiters = await call('notification/notifications/inbox', recruiter.accessToken);
+    const ref = applied.reference;
+    recruited =
+      logs.data.some(
+        (r) => r.action === 'recruitment.application_hired' && r.correlationId === ref,
+      ) &&
+      logs.data.some(
+        (r) => r.action === 'recruitment.vacancy_filled' && r.correlationId === vacancy.reference,
+      ) &&
+      notices.data.some((r) => r.title === 'Application ' + ref + ' hired') &&
+      recruiters.data.some((r) => r.title === 'Application ' + ref + ' submitted');
+    if (recruited) assert.ok(!JSON.stringify([logs, notices, recruiters]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(recruited, 'recruitment audit and notifications');
+  console.log(
+    'Passed recruitment vacancies, pipeline stages, hiring limit, privacy, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -287,6 +357,7 @@ export async function verify(url) {
     'calendar/events',
     'training/enrollments/me',
     'performance/reviews/me',
+    'recruitment/applications/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

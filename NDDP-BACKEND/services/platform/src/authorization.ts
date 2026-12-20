@@ -13,10 +13,11 @@ const policy: Record<string, string[]> = {
     'training.manage',
     'performance.manage',
     'performance.review',
+    'recruitment.manage',
   ],
   DEPARTMENT_MANAGER: ['performance.review'],
   EMPLOYEE: [],
-  RECRUITMENT_OFFICER: [],
+  RECRUITMENT_OFFICER: ['recruitment.manage'],
 };
 type Filters = Record<string, string>;
 function catalog<T extends { code: string; name: string; status: string; module?: string }>(
@@ -74,6 +75,11 @@ class Authorization {
   @Access('internal')
   performanceReviewers() {
     return this.holders('performance.review');
+  }
+  @Get('internal/recruitment-managers')
+  @Access('internal')
+  recruitmentManagers() {
+    return this.holders('recruitment.manage');
   }
   @Get('internal/training-managers')
   @Access('internal')

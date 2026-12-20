@@ -130,3 +130,32 @@ employee is notified in-app when their review is submitted and completed, and th
 pool is notified of new submissions. Notices carry only the review number, never the text.
 There is no reporting line yet, so any reviewer can rate any employee. Organizational and
 department goals, KPIs, feedback, recognition and development plans are not implemented.
+
+## Recruitment
+
+Run `npm run recruitment` on port 3007 with a dedicated database and the same internal key and
+service URLs as Leave. Holders of recruitment.manage (HR managers, recruitment officers and super
+admins) post vacancies with `POST /api/v1/vacancies` (`title`, `department`, `location`,
+`closingDate` and optional `employmentType` of Permanent, Contract or Temporary, `positions` 1–100
+and `description`), and close or reopen them with `PATCH /api/v1/vacancies/:id` and `status`.
+Everyone sees vacancies still taking applications at `GET /api/v1/vacancies`; recruiters add
+`?status=ALL`.
+
+Employees apply with `POST /api/v1/applications` (`vacancyId`, optional `coverNote`) and follow
+their applications at `GET /api/v1/applications/me`. Recruiters record external candidates on the
+same endpoint by adding `candidateName`, `candidateEmail` and optional `candidatePhone`, and see
+the pipeline at `GET /api/v1/applications` (filter by `vacancyId` and `stage`). A candidate email
+can hold one active application per vacancy.
+
+`PATCH /api/v1/applications/:id/stage` with `stage` and optional `note` moves an application one
+step: APPLIED, SCREENING, INTERVIEW, OFFER, HIRED, or REJECTED from any open stage. Recruiters
+cannot move their own applications. Internal applicants withdraw themselves with `WITHDRAWN`;
+recruiters withdraw external candidates. Hiring stops at the vacancy's positions, and the hire that
+fills the last position marks the vacancy FILLED, which closes it permanently. Every change is
+kept in `GET /api/v1/applications/:id/history`; applicants see their own history without
+recruiters' notes. Contact details are visible only to recruiters.
+
+Vacancy and application events go to Audit through the outbox. Internal applicants are notified
+in-app at each stage, and recruiters are notified of new applications. External candidates have
+no account, so they receive nothing from the platform. Requisitions, interviews scheduling,
+assessments, offers documents and onboarding are not implemented.

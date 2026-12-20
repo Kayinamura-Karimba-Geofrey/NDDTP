@@ -28,6 +28,8 @@ const env = {
   DB_RUN_MIGRATIONS: 'true',
   REDIS_HOST: '127.0.0.1',
   RABBITMQ_URL: 'amqp://127.0.0.1:1',
+  // Every simulated user shares 127.0.0.1, so the per-address production limit is too low here.
+  RATE_LIMIT_MAX: '3000',
 };
 function docker(...args) {
   return execFileSync('docker', args, { encoding: 'utf8', timeout: 90000 }).trim();
