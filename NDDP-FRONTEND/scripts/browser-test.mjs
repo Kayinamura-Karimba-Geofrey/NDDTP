@@ -160,6 +160,30 @@ export async function verifyBrowser(gateway, served = false) {
       await text('No events scheduled.');
       assert.deepEqual(errors, []);
       console.log('Passed private calendar creation, rescheduling and cancellation');
+      const courseTitle = 'Browser course ' + crypto.randomUUID().slice(0, 8);
+      await page.goto('/training/courses');
+      await field('code').fill('BR-' + crypto.randomUUID().slice(0, 8));
+      await field('title').fill(courseTitle);
+      await field('capacity').fill('1');
+      await button('Add course').click();
+      await page.locator('article').filter({ hasText: courseTitle }).waitFor();
+      await employee.goto('/training/catalog');
+      const offer = employee.locator('article').filter({ hasText: courseTitle });
+      await offer.getByRole('button', { name: 'Enrol' }).click();
+      await offer.getByRole('button', { name: 'Course full' }).waitFor();
+      await page.goto('/training/enrollments');
+      const roster = page.locator('article').filter({ hasText: courseTitle });
+      await roster.getByLabel('Score').fill('91');
+      await roster.getByRole('button', { name: 'Mark completed' }).click();
+      await roster.getByText(/COMPLETED.*score 91/).waitFor();
+      await employee.goto('/training/my-learning');
+      await employee
+        .locator('article')
+        .filter({ hasText: courseTitle })
+        .getByText(/COMPLETED/)
+        .waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed training course creation, enrolment, seat limit and completion');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );
