@@ -38,8 +38,9 @@ const policy: Record<string, string[]> = {
     'recruitment.manage',
     'welfare.manage',
   ],
-  DEPARTMENT_MANAGER: ['performance.review', 'inventory.read'],
-  STOREKEEPER: ['inventory.read', 'inventory.manage'],
+  DEPARTMENT_MANAGER: ['performance.review', 'inventory.read', 'procurement.approve'],
+  STOREKEEPER: ['inventory.read', 'inventory.manage', 'procurement.receive'],
+  PROCUREMENT_OFFICER: ['procurement.manage', 'inventory.read'],
   FLEET_MANAGER: ['fleet.manage'],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: ['recruitment.manage'],
@@ -123,6 +124,11 @@ class Authorization {
   @Access('internal')
   welfareManagers() {
     return this.holders('welfare.manage');
+  }
+  @Get('internal/procurement-approvers')
+  @Access('internal')
+  procurementApprovers() {
+    return this.holders('procurement.approve');
   }
   @Get('internal/fleet-managers')
   @Access('internal')

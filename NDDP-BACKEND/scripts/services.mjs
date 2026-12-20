@@ -6,8 +6,10 @@ const manifest = JSON.parse(
 );
 export const services = manifest.services.map((service) => ({
   ...service,
-  internal: !!(service.internal || service.delivery),
+  internal: !!(service.internal || service.delivery || service.calls?.length),
   delivery: !!service.delivery,
+  // Peers whose /internal routes this service calls directly, such as inventory.
+  calls: service.calls ?? [],
   handwritten: !!service.handwritten,
   entry:
     service.name === 'auth'

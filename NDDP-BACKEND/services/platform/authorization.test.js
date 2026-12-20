@@ -65,7 +65,11 @@ test('super administrators grant and revoke roles, never their own, keeping one 
   assert.equal(granted.status, 201);
   assert.equal((await granted.json()).roleName, 'STOREKEEPER');
   assert.equal((await post('/assignments', keeper)).status, 409);
-  assert.deepEqual((await lookup('new-keeper')).sort(), ['inventory.manage', 'inventory.read']);
+  assert.deepEqual((await lookup('new-keeper')).sort(), [
+    'inventory.manage',
+    'inventory.read',
+    'procurement.receive',
+  ]);
   assert.equal((await post('/assignments/revoke', keeper)).status, 201);
   assert.equal((await post('/assignments/revoke', keeper)).status, 404);
   assert.deepEqual(await lookup('new-keeper'), []);

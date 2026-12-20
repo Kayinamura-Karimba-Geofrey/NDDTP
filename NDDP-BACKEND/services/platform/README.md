@@ -43,7 +43,9 @@ Related records require personnelId except units and positions. Transfer and pro
 1. Write `services/platform/src/<name>.ts` exporting a `Service`, using the port from
    `shared/service-registry.json`. Use the outbox in `src/outbox.ts` for audit and notifications.
 2. Add the service to the manifest. Set `internal` if it needs INTERNAL_SERVICE_KEY, or
-   `delivery` if it forwards outbox events to Authorization, Audit and Notification.
+   `delivery` if it forwards outbox events to Authorization, Audit and Notification. List in
+   `calls` any other service whose /internal routes it calls, such as `["inventory"]`; every
+   launcher then sets `<PEER>_SERVICE_URL`.
 3. Run `npm run services:sync`. It regenerates the marked parts of `compose.yaml` and
    `render.production.yaml`, `scripts/init-platform.sql` and the npm start script. The startup,
    integration and release scripts read the manifest directly. CI runs `npm run services:check`
@@ -238,3 +240,29 @@ locked, so bookings of one vehicle never overlap. `POST /api/v1/fuel` (`vehicleI
 requester, and new requests notify fleet managers; vehicle, maintenance and fuel events go to Audit
 only. Destination and purpose never leave the service. Drivers, licences, inspections, incidents,
 GPS tracking and parking are not implemented.
+
+## Procurement
+
+Run `npm run procurement` on port 3016 with a dedicated database, the same internal key and service
+URLs as Leave, and `INVENTORY_SERVICE_URL`. Amounts are whole Rwandan francs. Duties are separated:
+nobody approves their own requisition, the buyer is neither its requester nor its approver, and
+someone other than the buyer receives the goods.
+
+1. Any employee submits a requisition with `POST /api/v1/requisitions`: an Inventory `itemId`
+   (name and unit come from Inventory) or a `description` and optional `unit`, plus `quantity`,
+   `estimatedPrice` per unit and `justification`. They may cancel it while pending.
+2. A holder of procurement.approve (department managers) decides it at
+   `PATCH /api/v1/requisitions/:id` from `GET /api/v1/requisitions/pending`.
+3. A procurement officer (PROCUREMENT_OFFICER, procurement.manage), who neither requested nor
+   approved it, issues one purchase order with `POST /api/v1/orders` (`requisitionId`,
+   `supplierId`, `unitPrice`). Officers manage suppliers (`code`, `name`, `contact`) and cancel
+   orders with nothing received, which returns the requisition to the approved list.
+4. A storekeeper (procurement.receive) other than the buyer records deliveries with
+   `POST /api/v1/orders/:id/receipts` (`quantity`, `warehouseId` for stock items, `note`), never
+   more than is outstanding.
+
+Delivered stock items reach Inventory through the outbox as receipt movements. Inventory accepts
+them at `POST /internal/receipts` once per receipt, even if the outbox resends, and records them
+even if the item or warehouse was retired or closed after the delivery was checked. Requisition and
+order events notify the requester, and new requisitions notify approvers; justifications never
+leave the service. Planning, tenders, bids, contracts and invoice matching are not implemented.

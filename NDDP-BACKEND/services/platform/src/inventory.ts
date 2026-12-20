@@ -100,11 +100,17 @@ type Move = {
   to?: string;
   note: string;
   request?: string;
+  // Goods already delivered through Procurement are recorded even if the item or warehouse
+  // was retired or closed after the delivery was checked.
+  delivered?: { id: string; reference: string };
 };
-async function move(tx: EntityManager, actor: IdentityInfo, m: Move) {
+async function move(tx: EntityManager, actor: { id: string; email: string }, m: Move) {
   const [item] = await tx.query('SELECT status FROM inventory_items WHERE id=$1', [m.item]);
   if (!item) throw new NotFoundException('Item not found');
-  if (m.to) {
+  if (m.to && m.delivered) {
+    const [target] = await tx.query('SELECT 1 FROM inventory_warehouses WHERE id=$1', [m.to]);
+    if (!target) throw new NotFoundException('Warehouse not found');
+  } else if (m.to) {
     if (item.status !== 'ACTIVE') throw new ConflictException('Item is retired');
     const [target] = await tx.query('SELECT status FROM inventory_warehouses WHERE id=$1', [m.to]);
     if (!target) throw new NotFoundException('Warehouse not found');
@@ -131,7 +137,7 @@ async function move(tx: EntityManager, actor: IdentityInfo, m: Move) {
       'UPDATE inventory_stock SET quantity=quantity+$3 WHERE "itemId"=$1 AND "warehouseId"=$2',
       [m.item, m.to, m.quantity],
     );
-  const id = randomUUID(),
+  const id = m.delivered?.id ?? randomUUID(),
     ref = 'MV-' + id.slice(0, 13).toUpperCase();
   await tx.query(
     `INSERT INTO inventory_movements(id,reference,kind,"itemId","fromWarehouseId","toWarehouseId",quantity,note,"requestId",actor,"actorName")
@@ -162,6 +168,47 @@ const requests = `SELECT r.*,i.code AS "itemCode",i.name AS "itemName",i.unit,w.
 @Controller()
 class Inventory {
   constructor(private db: DataSource) {}
+  // Procurement checks an item, and where goods will be stored, before recording a delivery.
+  @Get('internal/items/:id') @Access('internal') async internalItem(@Param('id') id: string) {
+    const [item] = await this.db.query(
+      'SELECT id,code,name,unit,status FROM inventory_items WHERE id=$1',
+      [id],
+    );
+    if (!item) throw new NotFoundException('Item not found');
+    return item;
+  }
+  @Get('internal/warehouses/:id') @Access('internal') async internalWarehouse(
+    @Param('id') id: string,
+  ) {
+    const [store] = await this.db.query(
+      'SELECT id,code,name,status FROM inventory_warehouses WHERE id=$1',
+      [id],
+    );
+    if (!store) throw new NotFoundException('Warehouse not found');
+    return store;
+  }
+  // Goods received through Procurement. Idempotent by receipt ID, since the outbox may resend.
+  @Post('internal/receipts') @Access('internal') receive(@Body() body: Input) {
+    const receipt = text(body?.receiptId, 64),
+      reference = text(body.reference, 64),
+      quantity = count(body.quantity, 'Quantity must be a positive whole number');
+    const m: Move = {
+      kind: 'RECEIPT',
+      item: text(body.itemId),
+      to: text(body.warehouseId),
+      quantity,
+      note: 'Purchase order ' + reference,
+      delivered: { id: receipt, reference },
+    };
+    const actor = { id: text(body.actor, 64), email: text(body.actorName, 200) };
+    return this.db.transaction(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [receipt]);
+      const [done] = await tx.query(movements + ' WHERE m.id=$1', [receipt]);
+      if (done) return done;
+      await move(tx, actor, m);
+      return (await tx.query(movements + ' WHERE m.id=$1', [receipt]))[0];
+    });
+  }
   @Get('warehouses') @Access('self') warehouses(
     @Identity() person: IdentityInfo,
     @Query('status') status?: string,

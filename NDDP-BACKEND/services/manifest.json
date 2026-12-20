@@ -1,5 +1,5 @@
 {
-  "$comment": "Every backend service that runs from this repository. Ports come from shared/service-registry.json. internal: needs INTERNAL_SERVICE_KEY. delivery: forwards outbox events to Authorization, Audit and Notification. handwritten: Compose and Render entries are maintained by hand. After editing, run npm run services:sync.",
+  "$comment": "Every backend service that runs from this repository. Ports come from shared/service-registry.json. internal: needs INTERNAL_SERVICE_KEY. delivery: forwards outbox events to Authorization, Audit and Notification. calls: peers whose /internal routes the service calls directly. handwritten: Compose and Render entries are maintained by hand. After editing, run npm run services:sync.",
   "services": [
     { "name": "auth", "internal": true, "handwritten": true },
     { "name": "authorization", "delivery": true },
@@ -14,6 +14,7 @@
     { "name": "recruitment", "delivery": true },
     { "name": "welfare", "delivery": true },
     { "name": "inventory", "delivery": true },
-    { "name": "fleet", "delivery": true }
+    { "name": "fleet", "delivery": true },
+    { "name": "procurement", "delivery": true, "calls": ["inventory"] }
   ]
 }

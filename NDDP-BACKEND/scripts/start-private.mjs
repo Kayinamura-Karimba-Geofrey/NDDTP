@@ -50,6 +50,10 @@ export function configure(env) {
     env.NOTIFICATION_SERVICE_URL = privateBase(required(env, 'NOTIFICATION_HOSTPORT'));
     env.AUDIT_SERVICE_URL = privateBase(required(env, 'AUDIT_HOSTPORT'));
   }
+  for (const peer of entry.calls)
+    env[peer.toUpperCase() + '_SERVICE_URL'] = privateBase(
+      required(env, peer.toUpperCase() + '_HOSTPORT'),
+    );
   env.AUTH_SERVICE_URL = privateBase(required(env, 'AUTH_HOSTPORT'));
   return entry.entry;
 }

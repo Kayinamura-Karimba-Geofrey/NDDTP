@@ -513,6 +513,77 @@ export async function verify(url) {
   }
   assert.ok(announced, 'role change audit and notifications');
   console.log('Passed role grant and revocation, token refresh, audit and notifications');
+  // Procurement: employee requests, manager approves, admin buys, a storekeeper receives into stock.
+  const vendor = await call(
+    'procurement/suppliers',
+    token,
+    { code: 'SUP-' + tag, name: 'Integration supplier', contact: 'supplier@example.test' },
+    201,
+  );
+  await call('procurement/suppliers', employeeToken, { code: 'X', name: 'X', contact: 'X' }, 403);
+  const purchase = await call(
+    'procurement/requisitions',
+    employeeToken,
+    {
+      itemId: stockItem.id,
+      quantity: 5,
+      estimatedPrice: 1000,
+      justification: 'Private justification',
+    },
+    201,
+  );
+  assert.deepEqual([purchase.itemCode, purchase.unit], ['IT-' + tag, 'box']);
+  const purchasePath = 'procurement/requisitions/' + purchase.id;
+  await call(purchasePath, employeeToken, { status: 'APPROVED' }, 403, 'PATCH');
+  await call(purchasePath, officer.accessToken, { status: 'APPROVED' }, 200, 'PATCH');
+  const po = await call(
+    'procurement/orders',
+    token,
+    { requisitionId: purchase.id, supplierId: vendor.id, unitPrice: 900 },
+    201,
+  );
+  const receiptPath = 'procurement/orders/' + po.id + '/receipts';
+  await call(receiptPath, token, { quantity: 5, warehouseId: warehouse.id }, 403);
+  await call('authorization/assignments', token, role, 201);
+  await renew();
+  await call(
+    receiptPath,
+    clerkSession.accessToken,
+    { quantity: 6, warehouseId: warehouse.id },
+    409,
+  );
+  const delivered = await call(
+    receiptPath,
+    clerkSession.accessToken,
+    { quantity: 5, warehouseId: warehouse.id },
+    201,
+  );
+  assert.equal(delivered.status, 'RECEIVED');
+  let stockedUp = false;
+  for (let i = 0; i < 25 && !stockedUp; i++) {
+    const level = (await call('inventory/stock-levels?limit=100', officer.accessToken)).data.find(
+      (l) => l.id === stockItem.id,
+    );
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const approvers = await call('notification/notifications/inbox', officer.accessToken);
+    const logs = await call('audit/audit-logs', token);
+    stockedUp =
+      level.total === 9 &&
+      notices.data.some((r) => r.title === 'Purchase order ' + po.reference + ' delivered') &&
+      approvers.data.some((r) => r.title === 'Requisition ' + purchase.reference + ' submitted') &&
+      logs.data.some(
+        (r) => r.action === 'procurement.order_received' && r.correlationId === po.reference,
+      );
+    if (stockedUp) assert.ok(!JSON.stringify([notices, approvers, logs]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(stockedUp, 'procurement delivery into inventory, audit and notifications');
+  const intake = await call('inventory/movements?kind=RECEIPT&itemId=' + stockItem.id, token);
+  assert.equal(intake.data.filter((m) => m.note === 'Purchase order ' + po.reference).length, 1);
+  await call('authorization/assignments/revoke', token, role, 201);
+  console.log(
+    'Passed procurement duties, purchase order, delivery into inventory, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -562,6 +633,7 @@ export async function verify(url) {
     'welfare/requests/me',
     'inventory/requests/me',
     'fleet/trips/me',
+    'procurement/requisitions/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

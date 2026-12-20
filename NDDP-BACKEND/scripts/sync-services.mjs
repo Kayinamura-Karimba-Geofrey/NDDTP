@@ -10,6 +10,9 @@ const check = process.argv.includes('--check');
 const problems = [];
 for (const s of services) {
   if (!registry[s.name]) problems.push(s.name + ' is missing from shared/service-registry.json');
+  for (const peer of s.calls)
+    if (!services.some((t) => t.name === peer && t.internal))
+      problems.push(s.name + ' calls ' + peer + ', which is not an internal service');
   if (s.name !== 'auth' && !existsSync(new URL('services/platform/src/' + s.name + '.ts', root)))
     problems.push('services/platform/src/' + s.name + '.ts does not exist');
 }
@@ -36,6 +39,9 @@ function compose(s) {
           (peer) => `      ${peer.toUpperCase()}_SERVICE_URL: http://${peer}:${port(peer)}/api/v1`,
         )
       : []),
+    ...s.calls.map(
+      (peer) => `      ${peer.toUpperCase()}_SERVICE_URL: http://${peer}:${port(peer)}/api/v1`,
+    ),
   ];
 }
 const hostport = (key, name, indent = '  ') => [
@@ -72,6 +78,7 @@ function render(s) {
           hostport(peer.toUpperCase() + '_HOSTPORT', peer),
         )
       : []),
+    ...s.calls.flatMap((peer) => hostport(peer.toUpperCase() + '_HOSTPORT', peer)),
   ];
 }
 const regions = {

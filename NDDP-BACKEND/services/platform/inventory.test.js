@@ -204,3 +204,60 @@ test('inventory movements never go negative, requests issue stock atomically', a
       .every((e) => e.owner === null),
   );
 });
+test('procurement deliveries are recorded once, even for items retired since', async (t) => {
+  const key = 'internal'.repeat(5);
+  const get = await fixture(t, inventory, key);
+  const keeper = {
+    sub: 'keeper',
+    email: 'keeper@example.test',
+    permissions: ['inventory.read', 'inventory.manage'],
+  };
+  const send = (path, body, claims = keeper, headers = {}) =>
+    get(path, claims, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  const json = async (response) => {
+    assert.ok(response.ok, response.status + ' ' + (await response.clone().text()));
+    return response.json();
+  };
+  const store = await json(
+    await send('/warehouses', { code: 'DOCK', name: 'Dock', location: 'Kigali' }),
+  );
+  const tent = await json(await send('/items', { code: 'TENT', name: 'Tent', unit: 'each' }));
+  const internal = { 'x-internal-service-key': key };
+  assert.equal((await get('/internal/items/' + tent.id)).status, 403);
+  assert.equal((await get('/internal/items/' + tent.id, {}, { headers: internal })).status, 200);
+  assert.equal((await get('/internal/items/nothing', {}, { headers: internal })).status, 404);
+  const delivery = {
+    receiptId: crypto.randomUUID(),
+    reference: 'PO-TEST',
+    itemId: tent.id,
+    warehouseId: store.id,
+    quantity: 7,
+    actor: 'keeper',
+    actorName: 'keeper@example.test',
+  };
+  assert.equal((await send('/internal/receipts', delivery)).status, 403);
+  await get('/items/' + tent.id, keeper, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ status: 'RETIRED' }),
+  });
+  const twice = await Promise.all([
+    send('/internal/receipts', delivery, {}, internal),
+    send('/internal/receipts', delivery, {}, internal),
+  ]);
+  assert.deepEqual(
+    twice.map((r) => r.status),
+    [201, 201],
+  );
+  const [a, b] = await Promise.all(twice.map((r) => r.json()));
+  assert.equal(a.id, b.id);
+  assert.equal(a.note, 'Purchase order PO-TEST');
+  const level = (await json(await get('/stock-levels?limit=100', keeper))).data.find(
+    (l) => l.id === tent.id,
+  );
+  assert.equal(level.total, 7);
+});

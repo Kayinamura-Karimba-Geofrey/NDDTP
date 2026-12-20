@@ -8,7 +8,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { verify } from './integration-checks.mjs';
-import { names, service } from './services.mjs';
+import { names, service, services } from './services.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const cwd = mkdtempSync(resolve(tmpdir(), 'nddtp-test-'));
@@ -105,6 +105,10 @@ try {
   env.AUTH_SERVICE_URL = env.SERVICE_URL_AUTH + '/api/v1';
   env.AUDIT_SERVICE_URL = env.SERVICE_URL_AUDIT + '/api/v1';
   env.AUTHORIZATION_SERVICE_URL = env.SERVICE_URL_AUTHORIZATION + '/api/v1';
+  for (const { calls } of services)
+    for (const peer of calls)
+      env[peer.toUpperCase() + '_SERVICE_URL'] =
+        env['SERVICE_URL_' + peer.toUpperCase()] + '/api/v1';
   const db = (name) =>
     'postgresql://postgres:' + password + '@127.0.0.1:' + pg.port + '/test_' + name;
   await Promise.all(

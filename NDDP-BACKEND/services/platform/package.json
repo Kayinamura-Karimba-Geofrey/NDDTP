@@ -20,7 +20,8 @@
     "recruitment": "node dist/recruitment.js",
     "welfare": "node dist/welfare.js",
     "inventory": "node dist/inventory.js",
-    "fleet": "node dist/fleet.js"
+    "fleet": "node dist/fleet.js",
+    "procurement": "node dist/procurement.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

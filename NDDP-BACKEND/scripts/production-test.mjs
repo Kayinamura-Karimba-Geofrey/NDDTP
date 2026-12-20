@@ -2,7 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { services as manifest } from './services.mjs';
+
+const registry = JSON.parse(
+  readFileSync(new URL('../../shared/service-registry.json', import.meta.url), 'utf8'),
+);
 
 // Reuse the temporary, already seeded database volume. No seed files enter either release image.
 export function releaseOverride(folder) {
@@ -40,7 +45,7 @@ export function releaseOverride(folder) {
     },
     gateway: { image: 'nddtp-web:verify', command: ['node', 'dist/index.js'] },
   };
-  for (const { name: service, delivery } of manifest) {
+  for (const { name: service, delivery, calls } of manifest) {
     services[service] = {
       image: 'nddtp-services:verify',
       command: ['node', 'scripts/start-private.mjs'],
@@ -50,6 +55,9 @@ export function releaseOverride(folder) {
         SEED_DEMO: 'false',
         SERVICE_NAME: service,
         NODE_EXTRA_CA_CERTS: '/tls/server.crt',
+        ...Object.fromEntries(
+          calls.map((peer) => [peer.toUpperCase() + '_HOSTPORT', peer + ':' + registry[peer].port]),
+        ),
         ...(delivery
           ? {
               AUTHORIZATION_HOSTPORT: 'authorization:3002',

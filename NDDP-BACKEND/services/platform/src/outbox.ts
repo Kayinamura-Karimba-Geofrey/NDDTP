@@ -10,6 +10,7 @@ export type OutboxEvent = {
   owner: string | null;
   reference: string;
   title?: string | null;
+  payload?: Record<string, unknown> | null;
 };
 export type Outbox = {
   table: string;
@@ -19,6 +20,11 @@ export type Outbox = {
   title: (event: OutboxEvent) => string;
   // Extra recipients beyond the owner, such as reviewers.
   reviewers?: (event: OutboxEvent) => string | undefined;
+  // Another service that must accept the event first, such as Inventory for goods received.
+  // The receiver must be idempotent: the event may arrive more than once.
+  forward?: (
+    event: OutboxEvent,
+  ) => { base: string | undefined; path: string; body: Record<string, unknown> } | undefined;
 };
 export function outboxTable(table: string, extra = '') {
   return `CREATE TABLE ${table}(sequence bigint GENERATED ALWAYS AS IDENTITY,id text PRIMARY KEY,action text NOT NULL,actor text NOT NULL,owner text,reference text NOT NULL,${extra}created timestamptz DEFAULT now(),retry_at timestamptz DEFAULT now(),delivered timestamptz);
@@ -27,7 +33,14 @@ CREATE INDEX ${table}_pending ON ${table}(retry_at) WHERE delivered IS NULL;`;
 export async function enqueue(
   db: EntityManager,
   table: string,
-  event: { action: string; actor: string; reference: string; owner?: string; title?: string },
+  event: {
+    action: string;
+    actor: string;
+    reference: string;
+    owner?: string;
+    title?: string;
+    payload?: Record<string, unknown>;
+  },
 ) {
   const columns = ['id', 'action', 'actor', 'reference', 'owner'];
   const values: unknown[] = [
@@ -41,12 +54,16 @@ export async function enqueue(
     columns.push('title');
     values.push(event.title);
   }
+  if (event.payload !== undefined) {
+    columns.push('payload');
+    values.push(JSON.stringify(event.payload));
+  }
   await db.query(
     `INSERT INTO ${table}(${columns.join(',')}) VALUES(${values.map((_, i) => '$' + (i + 1)).join(',')})`,
     values,
   );
 }
-async function send(base: string | undefined, path: string, body?: unknown) {
+export async function send(base: string | undefined, path: string, body?: unknown) {
   if (!base || !process.env.INTERNAL_SERVICE_KEY) throw Error('Missing service configuration');
   const response = await fetch(base.replace(/\/$/, '') + '/internal/' + path, {
     method: body ? 'POST' : 'GET',
@@ -62,6 +79,8 @@ async function send(base: string | undefined, path: string, body?: unknown) {
   return response.json();
 }
 async function deliver(box: Outbox, event: OutboxEvent) {
+  const forward = box.forward?.(event);
+  if (forward) await send(forward.base, forward.path, forward.body);
   await send(process.env.AUDIT_SERVICE_URL, 'events', {
     eventId: event.id,
     eventType: box.source + '.' + event.action,
