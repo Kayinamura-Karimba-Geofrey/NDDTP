@@ -8,10 +8,15 @@ export type List = {
 };
 export const liveApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    liveList: build.query<List, { service: Domain | 'leave'; path: string }>({
+    liveList: build.query<List, { service: Domain | 'leave' | 'calendar'; path: string }>({
       query: ({ service, path }) => serviceQuery(service, path),
       transformResponse: (value: Row[] | List) => (Array.isArray(value) ? { data: value } : value),
       providesTags: (_r, _e, { service }) => [{ type: 'LiveRecords', id: service }],
+    }),
+    // Refresh the agenda after a write without refetching a cancelled event.
+    calendarEvent: build.query<Row, string>({
+      query: (id) => serviceQuery('calendar', '/events/' + encodeURIComponent(id)),
+      keepUnusedDataFor: 0,
     }),
     liveRecord: build.query<Row, { service: 'user' | 'personnel'; id: string }>({
       query: ({ service, id }) =>
@@ -24,7 +29,7 @@ export const liveApi = baseApi.injectEndpoints({
     saveLiveRecord: build.mutation<
       Row | undefined,
       {
-        service: 'personnel' | 'notification' | 'leave';
+        service: 'personnel' | 'notification' | 'leave' | 'calendar';
         path: string;
         body?: Record<string, unknown>;
         method?: 'POST' | 'PUT' | 'PATCH';
@@ -39,4 +44,9 @@ export const liveApi = baseApi.injectEndpoints({
     }),
   }),
 });
-export const { useLiveListQuery, useLiveRecordQuery, useSaveLiveRecordMutation } = liveApi;
+export const {
+  useCalendarEventQuery,
+  useLiveListQuery,
+  useLiveRecordQuery,
+  useSaveLiveRecordMutation,
+} = liveApi;

@@ -13,9 +13,16 @@ function privateBase(address) {
 export function configure(env) {
   const service = required(env, 'SERVICE_NAME');
   if (
-    !['auth', 'user', 'authorization', 'notification', 'audit', 'personnel', 'leave'].includes(
-      service,
-    )
+    ![
+      'auth',
+      'user',
+      'authorization',
+      'notification',
+      'audit',
+      'personnel',
+      'leave',
+      'calendar',
+    ].includes(service)
   )
     throw Error('Unknown service');
   if (env.NODE_ENV !== 'production' || env.SEED_DEMO === 'true')

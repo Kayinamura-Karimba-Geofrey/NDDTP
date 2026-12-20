@@ -141,7 +141,25 @@ export async function verifyBrowser(gateway, served = false) {
         await request.getByText(status, { exact: true }).waitFor();
         await request.getByText(comments, { exact: true }).waitFor();
       }
+      await page.goto('/calendar/events/new');
+      await field('title').fill('Private appointment');
+      const date = day.toISOString().slice(0, 10);
+      await field('startAt').fill(date + 'T09:00');
+      await field('endAt').fill(date + 'T10:00');
+      await button('Save event').click();
+      await page.getByText('Private appointment', { exact: true }).click();
+      await field('endAt').waitFor();
+      assert.equal(await field('startAt').inputValue(), date + 'T09:00');
+      await field('endAt').fill(date + 'T11:00');
+      await button('Save event').click();
+      await page.getByText('Private appointment', { exact: true }).click();
+      await field('endAt').waitFor();
+      assert.equal(await field('endAt').inputValue(), date + 'T11:00');
+      page.once('dialog', (dialog) => dialog.accept());
+      await button('Cancel event').click();
+      await text('No events scheduled.');
       assert.deepEqual(errors, []);
+      console.log('Passed private calendar creation, rescheduling and cancellation');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

@@ -121,6 +121,29 @@ export async function verify(url) {
   console.log(
     'Passed leave reservation, rejection, approval, balance, notification and audit checks',
   );
+  const calendar = 'calendar/events';
+  const meeting = {
+    title: 'Personal appointment',
+    startAt: day + 'T09:00:00.000Z',
+    endAt: day + 'T10:00:00.000Z',
+  };
+  await call(calendar, employeeToken, { ...meeting, endAt: meeting.startAt }, 400);
+  await call(calendar, employeeToken, { ...meeting, startAt: '2027-02-30T09:00:00.000Z' }, 400);
+  const created = await call(calendar, employeeToken, { ...meeting, owner: DEMO_USERS[0].id }, 201);
+  const path = calendar + '/' + created.id;
+  assert.equal((await call(calendar, employeeToken)).data[0].id, created.id);
+  assert.equal((await call(calendar, token)).meta.total, 0);
+  await call(path, token, undefined, 404);
+  await call(path, token, meeting, 404, 'PATCH');
+  await call(path, token, { cancelled: true }, 404, 'PATCH');
+  const revised = { ...meeting, endAt: day + 'T11:00:00.000Z' };
+  await call(path, employeeToken, revised, 200, 'PATCH');
+  assert.deepEqual(await call(path, employeeToken), { ...revised, id: created.id });
+  await call(path, employeeToken, { cancelled: true }, 200, 'PATCH');
+  await call(path, employeeToken, undefined, 404);
+  await call(path, employeeToken, meeting, 404, 'PATCH');
+  assert.equal((await call(calendar, employeeToken)).meta.total, 0);
+  console.log('Passed calendar ownership, validation, rescheduling and cancellation');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -163,6 +186,7 @@ export async function verify(url) {
     'notification/notifications/inbox',
     'personnel/personnel',
     'leave/leave-requests/me',
+    'calendar/events',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

@@ -59,3 +59,13 @@ Allowances apply per calendar year. Only Monday through Friday count, excluding
 configured holidays at submission. Half days require a single working date.
 Pending requests reserve days until approval, rejection or owner cancellation.
 Approval consumes the reservation. Adjustments require a reason and a year.
+
+## Calendar
+
+Run `npm run calendar` on port 3023 with a dedicated database. Authenticated users
+can list their own events at `GET /api/v1/events?page=1&limit=20` and retrieve one
+at `GET /api/v1/events/:id`. POST to the collection or PATCH an event with
+`title`, `startAt` and `endAt`. Use UTC timestamps like `2027-01-05T09:00:00.000Z`.
+PATCH with `{"cancelled":true}` removes an event from the agenda and retains its
+database record. Cancelled and other users' events return 404. Shared calendars,
+invitations and room bookings remain outside this personal agenda.

@@ -83,6 +83,7 @@ function Overview({ service }: { service?: Domain }) {
         <div className="mt-6 flex flex-wrap gap-5 rounded-xl border bg-card p-5">
           {[
             ['/leave/dashboard', 'Leave management'],
+            ['/calendar/dashboard', 'My calendar'],
             ['/auth/security', 'Account security'],
             ['/auth/sessions', 'Sessions'],
             ['/auth/login-history', 'Login history'],

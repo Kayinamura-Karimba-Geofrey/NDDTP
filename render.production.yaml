@@ -161,6 +161,29 @@ services:
       name: nddtp-production-auth
       property: hostport
 - type: pserv
+  name: nddtp-production-calendar
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: calendar
+  - key: PORT
+    value: '3023'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+- type: pserv
   name: nddtp-production-leave
   runtime: docker
   plan: starter
@@ -243,6 +266,11 @@ services:
     fromService:
       type: pserv
       name: nddtp-production-personnel
+      property: hostport
+  - key: SERVICE_URL_CALENDAR
+    fromService:
+      type: pserv
+      name: nddtp-production-calendar
       property: hostport
   - key: SERVICE_URL_LEAVE
     fromService:

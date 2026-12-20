@@ -13,6 +13,7 @@
     "notification": "node dist/notification.js",
     "personnel": "node dist/personnel.js",
     "build": "tsc -p tsconfig.json",
+    "calendar": "node dist/calendar.js",
     "leave": "node dist/leave.js"
   },
   "dependencies": {
