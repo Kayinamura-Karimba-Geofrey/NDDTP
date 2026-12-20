@@ -309,6 +309,72 @@ export async function verifyBrowser(gateway, served = false) {
       await plea.getByText('Comments: Browser partial award').waitFor();
       assert.deepEqual(errors, []);
       console.log('Passed welfare program, request, partial approval and payment');
+      const tag = crypto.randomUUID().slice(0, 8).toUpperCase();
+      const scoped = (formText) => {
+        const scope = page.locator('form').filter({ hasText: formText });
+        return (name) => scope.locator('[name="' + name + '"]');
+      };
+      await page.goto('/inventory/warehouses');
+      const storeField = scoped('Add warehouse');
+      await storeField('code').fill('BW-' + tag);
+      await storeField('name').fill('Browser store');
+      await storeField('location').fill('Kigali');
+      await button('Add warehouse').click();
+      await page
+        .locator('article')
+        .filter({ hasText: 'BW-' + tag })
+        .waitFor();
+      await page.goto('/inventory/items');
+      const itemField = scoped('Add item');
+      await itemField('code').fill('BI-' + tag);
+      await itemField('name').fill('Browser item ' + tag);
+      await itemField('unit').fill('box');
+      await itemField('reorderLevel').fill('3');
+      await button('Add item').click();
+      await page
+        .locator('article')
+        .filter({ hasText: 'BI-' + tag })
+        .waitFor();
+      const pick = async (locator, text) =>
+        locator.selectOption(
+          await locator.locator('option').filter({ hasText: text }).getAttribute('value'),
+        );
+      await page.goto('/inventory/goods-receipt');
+      const receiptField = scoped('Record goods receipt');
+      await pick(receiptField('itemId'), 'BI-' + tag);
+      await pick(receiptField('toWarehouseId'), 'BW-' + tag);
+      await receiptField('quantity').fill('5');
+      await button('Record goods receipt').click();
+      await page
+        .locator('article')
+        .filter({ hasText: 'BI-' + tag })
+        .getByText(/to BW-/)
+        .waitFor();
+      await employee.goto('/inventory/dashboard');
+      await pick(employee.locator('[name="itemId"]'), 'BI-' + tag);
+      await employee.locator('[name="quantity"]').fill('3');
+      const purpose = 'Browser stock purpose ' + tag;
+      await employee.locator('[name="purpose"]').fill(purpose);
+      await employee.getByRole('button', { name: 'Submit request' }).click();
+      const stockRequest = employee.locator('article').filter({ hasText: purpose });
+      await stockRequest.getByText(/^PENDING/).waitFor();
+      await page.goto('/inventory/requests');
+      const pendingStock = page.locator('article').filter({ hasText: purpose });
+      await pendingStock.getByLabel('Decision').selectOption('FULFILLED');
+      await pick(pendingStock.locator('[name="warehouseId"]'), 'BW-' + tag);
+      await pendingStock.getByRole('button', { name: 'Confirm decision' }).click();
+      await pendingStock.waitFor({ state: 'detached' });
+      await employee.reload();
+      await stockRequest.getByText('FULFILLED · from BW-' + tag).waitFor();
+      await page.goto('/inventory/stock-levels');
+      await page.getByLabel('Only items below reorder level').check();
+      await page
+        .locator('article')
+        .filter({ hasText: 'BI-' + tag })
+        .getByText(/2 box in stock/)
+        .waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed inventory warehouse, item, receipt, request fulfilment and low stock');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

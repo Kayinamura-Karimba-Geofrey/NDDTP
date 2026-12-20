@@ -2,7 +2,8 @@ import { baseApi, serviceQuery } from '@/services/api/base-api';
 import type { Domain } from './catalog';
 export type Row = Record<string, unknown> & { id: string };
 // Services with their own live screens. Add a service here when its screen is connected.
-type Workflow = 'leave' | 'calendar' | 'training' | 'performance' | 'recruitment' | 'welfare';
+type Workflow =
+  'leave' | 'calendar' | 'training' | 'performance' | 'recruitment' | 'welfare' | 'inventory';
 export type List = {
   unreadCount?: number;
   data: Row[];
