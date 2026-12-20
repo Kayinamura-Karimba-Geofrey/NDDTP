@@ -4,7 +4,14 @@ import { Access, Subject, Service, start, pagination, envelope } from './platfor
 const policy: Record<string, string[]> = {
   SUPER_ADMIN: ['*'],
   PLATFORM_ADMIN: ['users.read', 'authorization.read', 'audit.read', 'notification.manage'],
-  HR_MANAGER: ['users.read', 'personnel.read', 'personnel.write', 'leave.approve', 'leave.manage'],
+  HR_MANAGER: [
+    'users.read',
+    'personnel.read',
+    'personnel.write',
+    'leave.approve',
+    'leave.manage',
+    'training.manage',
+  ],
   DEPARTMENT_MANAGER: [],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: [],

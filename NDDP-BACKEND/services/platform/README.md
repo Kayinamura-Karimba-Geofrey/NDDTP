@@ -69,3 +69,17 @@ at `GET /api/v1/events/:id`. POST to the collection or PATCH an event with
 PATCH with `{"cancelled":true}` removes an event from the agenda and retains its
 database record. Cancelled and other users' events return 404. Shared calendars,
 invitations and room bookings remain outside this personal agenda.
+
+## Training
+
+Run `npm run training` on port 3011 with a dedicated database. Authenticated users list
+active courses at `GET /api/v1/courses`, enrol with `POST /api/v1/enrollments` (`courseId`)
+and see their own records at `GET /api/v1/enrollments/me`. Holders of training.manage
+(HR managers and super admins) create courses with `code`, `title`, `capacity` and optional
+`category`, `deliveryMode` (Classroom, Online, Blended or Field), `durationDays` and `description`.
+They archive or reopen one with `PATCH /api/v1/courses/:id` and `status`, list everyone's
+enrolments at `GET /api/v1/enrollments`, and see archived courses with `?status=ALL`.
+`PATCH /api/v1/enrollments/:id/status` takes `WITHDRAWN` from the enrolled person, or
+`COMPLETED` with an optional `score` (0–100) from a different manager. Only active enrolments
+hold a seat, and seats are allocated one at a time per course. Production starts with no
+courses. Sessions, attendance, certificates, approvals and notifications are not implemented.

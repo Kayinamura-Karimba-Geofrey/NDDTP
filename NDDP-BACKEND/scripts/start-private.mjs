@@ -22,6 +22,7 @@ export function configure(env) {
       'personnel',
       'leave',
       'calendar',
+      'training',
     ].includes(service)
   )
     throw Error('Unknown service');

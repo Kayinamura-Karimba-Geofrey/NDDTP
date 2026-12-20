@@ -97,6 +97,13 @@ services:
       <<: *env
       PORT: "3023"
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_calendar
+  training:
+    <<: *node
+    command: ["node","services/platform/dist/training.js"]
+    environment:
+      <<: *env
+      PORT: "3011"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_training
   leave:
     <<: *node
     command: ["node","services/platform/dist/leave.js"]
@@ -127,6 +134,7 @@ services:
       audit: {condition: service_healthy}
       personnel: {condition: service_healthy}
       calendar: {condition: service_healthy}
+      training: {condition: service_healthy}
       leave: {condition: service_healthy}
     environment:
       TRUST_PROXY_HOPS: "0"
@@ -136,6 +144,7 @@ services:
       SERVICE_URL_NOTIFICATION: http://notification:3004
       SERVICE_URL_AUDIT: http://audit:3005
       SERVICE_URL_CALENDAR: http://calendar:3023
+      SERVICE_URL_TRAINING: http://training:3011
       SERVICE_URL_LEAVE: http://leave:3008
       SERVICE_URL_PERSONNEL: http://personnel:3006
 volumes:

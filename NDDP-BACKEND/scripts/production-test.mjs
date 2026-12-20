@@ -48,6 +48,7 @@ export function releaseOverride(folder) {
     'personnel',
     'leave',
     'calendar',
+    'training',
   ]) {
     services[service] = {
       image: 'nddtp-services:verify',

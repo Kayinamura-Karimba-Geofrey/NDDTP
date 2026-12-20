@@ -6,3 +6,4 @@ CREATE DATABASE nddtp_audit;
 CREATE DATABASE nddtp_personnel;
 CREATE DATABASE nddtp_leave;
 CREATE DATABASE nddtp_calendar;
+CREATE DATABASE nddtp_training;

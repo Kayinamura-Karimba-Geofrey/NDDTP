@@ -144,6 +144,35 @@ export async function verify(url) {
   await call(path, employeeToken, meeting, 404, 'PATCH');
   assert.equal((await call(calendar, employeeToken)).meta.total, 0);
   console.log('Passed calendar ownership, validation, rescheduling and cancellation');
+  const code = 'INT-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const lesson = { code, title: 'Integration course', capacity: 1, durationDays: 2 };
+  await call('training/courses', employeeToken, lesson, 403);
+  await call('training/courses', token, { ...lesson, capacity: 0 }, 400);
+  const course = await call('training/courses', token, lesson, 201);
+  await call('training/courses', token, lesson, 409);
+  const listed = await call('training/courses?limit=100', employeeToken);
+  assert.ok(listed.data.some((c) => c.id === course.id && c.enrolledCount === 0));
+  await call('training/enrollments', employeeToken, undefined, 403);
+  const seat = await call('training/enrollments', employeeToken, { courseId: course.id }, 201);
+  await call('training/enrollments', employeeToken, { courseId: course.id }, 409);
+  await call('training/enrollments', token, { courseId: course.id }, 409);
+  const status = (id) => 'training/enrollments/' + id + '/status';
+  await call(status(seat.id), employeeToken, { status: 'COMPLETED' }, 403, 'PATCH');
+  const done = await call(status(seat.id), token, { status: 'COMPLETED', score: 88 }, 200, 'PATCH');
+  assert.equal(done.score, 88);
+  await call(status(seat.id), employeeToken, { status: 'WITHDRAWN' }, 409, 'PATCH');
+  const own = await call('training/enrollments', token, { courseId: course.id }, 201);
+  await call(status(own.id), token, { status: 'COMPLETED' }, 403, 'PATCH');
+  await call(status(own.id), employeeToken, { status: 'WITHDRAWN' }, 404, 'PATCH');
+  await call(status(own.id), token, { status: 'WITHDRAWN' }, 200, 'PATCH');
+  const history = await call('training/enrollments/me', employeeToken);
+  assert.deepEqual(
+    history.data.map((e) => [e.courseTitle, e.status]),
+    [['Integration course', 'COMPLETED']],
+  );
+  await call('training/courses/' + course.id, token, { status: 'ARCHIVED' }, 200, 'PATCH');
+  await call('training/enrollments', employeeToken, { courseId: course.id }, 409);
+  console.log('Passed training catalog, seat limits, completion and withdrawal');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -187,6 +216,7 @@ export async function verify(url) {
     'personnel/personnel',
     'leave/leave-requests/me',
     'calendar/events',
+    'training/enrollments/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

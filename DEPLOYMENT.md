@@ -1,7 +1,7 @@
 # Production deployment on Render and Neon
 
-Use the custom Blueprint path `render.production.yaml` for the eight-service stack.
-It creates **ten paid resources** in Oregon. Review pricing, data residency and access
+Use the custom Blueprint path `render.production.yaml` for the nine-service stack.
+It creates **eleven paid resources** in Oregon. Review pricing, data residency and access
 requirements before applying it. The repository's default `render.yaml` remains the earlier
 four-resource configuration and cannot run the complete application.
 
@@ -9,11 +9,11 @@ four-resource configuration and cannot run the complete application.
 
 - One Node 24 web service serves the compiled React frontend and the API gateway on one origin.
   The frontend uses /api/svc and the gateway forwards to private service addresses.
-- Eight private Node 24 services run Auth, Authorization, User, Notification, Audit, Personnel, Leave and Calendar.
+- Nine private Node 24 services run Auth, Authorization, User, Notification, Audit, Personnel, Leave, Calendar and Training.
   They share a runtime image with separate entry points. No demo seeds are included.
 - One private Render Key Value instance provides Redis for Auth. RabbitMQ is optional for the
   tested paths. Configure RABBITMQ_URL separately for broker consumers.
-- Create eight separate PostgreSQL databases on Neon. Give each service its own database role
+- Create nine separate PostgreSQL databases on Neon. Give each service its own database role
   with migration rights on its own database only. The Blueprint does not create these databases.
 
 ## Release procedure
@@ -26,7 +26,7 @@ four-resource configuration and cannot run the complete application.
 3. The environment groups generate shared JWT verification and internal service secrets.
    Only Auth receives the refresh secret. Preserve the group values across deploys.
    The launcher expands private hostport references into the internal API URLs.
-4. TypeORM applies pending migrations at startup. Verify the eight upstreams using the gateway's
+4. TypeORM applies pending migrations at startup. Verify the nine upstreams using the gateway's
    /health/services response. The registry also contains planned services, so check the
    individual entries. The web health check /health reports gateway liveness only.
 5. Provision the initial administrator through your approved identity process before enabling

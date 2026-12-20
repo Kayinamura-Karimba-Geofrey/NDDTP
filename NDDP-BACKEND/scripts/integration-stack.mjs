@@ -102,6 +102,7 @@ try {
     'personnel',
     'leave',
     'calendar',
+    'training',
     'auth',
   ];
   for (const name of names) {
