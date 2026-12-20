@@ -57,12 +57,50 @@ test('invoices match delivered orders and pass through three different people', 
     return response.json();
   };
   const today = new Date().toISOString().slice(0, 10);
+  const year = (d) =>
+    Number(d.slice(5, 7)) >= 7 ? Number(d.slice(0, 4)) : Number(d.slice(0, 4)) - 1;
+
+  // Cost centres and budgets belong to managers.
+  assert.equal(
+    (await send('/cost-centres', { code: 'log', name: 'Logistics' }, clerk)).status,
+    403,
+  );
+  const centre = await json(
+    await send('/cost-centres', { code: 'log', name: 'Logistics' }, manager),
+  );
+  assert.equal(centre.code, 'LOG');
+  assert.equal((await send('/cost-centres', { code: 'LOG', name: 'Again' }, manager)).status, 409);
+  const budget = (amount, fiscalYear = year(today)) =>
+    send('/budgets', { costCentreId: centre.id, fiscalYear, amount }, manager, 'PUT');
+  assert.equal(
+    (
+      await send(
+        '/budgets',
+        { costCentreId: centre.id, fiscalYear: year(today), amount: 1 },
+        clerk,
+        'PUT',
+      )
+    ).status,
+    403,
+  );
+  await json(await budget(10000));
   const invoice = (body, claims = clerk) =>
     send(
       '/invoices',
-      { orderId: 'po1', invoiceDate: today, quantity: 5, unitPrice: 1500, ...body },
+      {
+        orderId: 'po1',
+        invoiceDate: today,
+        quantity: 5,
+        unitPrice: 1500,
+        costCentreId: centre.id,
+        ...body,
+      },
       claims,
     );
+  assert.equal((await invoice({ invoiceNumber: 'A-1', costCentreId: undefined })).status, 400);
+  // A date in last fiscal year has no budget.
+  const lastYear = new Date(Date.now() - 366 * 864e5).toISOString().slice(0, 10);
+  assert.equal((await invoice({ invoiceNumber: 'A-1', invoiceDate: lastYear })).status, 409);
 
   assert.equal((await get('/billable-orders', staff)).status, 403);
   assert.equal((await json(await get('/billable-orders', clerk)))[0].uninvoiced, 8);
@@ -80,7 +118,16 @@ test('invoices match delivered orders and pass through three different people', 
   const first = await race.find((r) => r.ok).json();
   assert.deepEqual([first.match, first.amount, first.status], ['MATCHED', 7500, 'RECORDED']);
   assert.equal((await invoice({ invoiceNumber: first.invoiceNumber, quantity: 1 })).status, 409);
+  // Rejecting an invoice releases what it reserved.
+  const small = await json(await invoice({ invoiceNumber: 'R-1', quantity: 1 }));
+  await json(await send('/invoices/' + small.id, { status: 'REJECTED' }, manager, 'PATCH'));
+  // 7,500 of the 10,000 budget is reserved; 4,800 more does not fit until the budget rises.
+  assert.equal((await invoice({ invoiceNumber: 'B-1', quantity: 3, unitPrice: 1600 })).status, 409);
+  assert.equal((await budget(7000)).status, 409);
+  await json(await budget(15000));
   const odd = await json(await invoice({ invoiceNumber: 'B-1', quantity: 3, unitPrice: 1600 }));
+  assert.equal(odd.costCentreCode, 'LOG');
+  assert.equal((await budget(12000)).status, 409);
   assert.deepEqual([odd.match, odd.amount], ['EXCEPTION', 4800]);
   assert.equal((await invoice({ invoiceNumber: 'C-1', quantity: 1 })).status, 409);
   assert.equal((await json(await get('/billable-orders', clerk))).length, 0);
@@ -113,13 +160,26 @@ test('invoices match delivered orders and pass through three different people', 
   // The recorder of the exception invoice cannot pay it either.
   const extra = odd.recordedBy === 'clerk' ? clerk : clerk2;
   assert.equal((await pay(odd.id, extra)).status, 403);
+  const report = await json(await get('/budgets?fiscalYear=' + year(today), clerk));
+  const line = report.data.find((b) => b.code === 'LOG');
+  assert.deepEqual(
+    [line.amount, line.committed, line.spent, line.available],
+    [15000, 4800, 7500, 2700],
+  );
+  // A cost centre can be closed to new invoices.
+  const closed = await json(
+    await send('/cost-centres/' + centre.id, { active: false }, manager, 'PATCH'),
+  );
+  assert.equal(closed.active, false);
   const summary = await json(await get('/summary', manager));
   assert.equal(summary.byStatus.find((s) => s.status === 'PAID').amount, 7500);
   const events = await db.query('SELECT action,owner FROM finance_events ORDER BY sequence');
   assert.deepEqual(
     events
       .map((e) => e.action)
-      .filter((a) => a !== 'invoice_recorded' && a !== 'invoice_exception'),
-    ['invoice_approved', 'invoice_approved', 'invoice_paid'],
+      .filter(
+        (a) => a.startsWith('invoice_') && a !== 'invoice_recorded' && a !== 'invoice_exception',
+      ),
+    ['invoice_rejected', 'invoice_approved', 'invoice_approved', 'invoice_paid'],
   );
 });

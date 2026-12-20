@@ -276,12 +276,23 @@ finance.manage and finance.approve.
 
 `GET /api/v1/billable-orders` lists Procurement orders with delivered goods not yet invoiced.
 `POST /api/v1/invoices` records a supplier invoice (`orderId`, `invoiceNumber`, `invoiceDate`,
-`quantity`, `unitPrice`). Invoices for one order never cover more units than were delivered, and
+`quantity`, `unitPrice`, `costCentreId`). Invoices for one order never cover more units than were delivered, and
 a supplier's invoice number is recorded once. An invoice priced as on the order is MATCHED;
 otherwise it is an EXCEPTION, listed first, and approving it requires `comments` explaining why.
 `PATCH /api/v1/invoices/:id` takes APPROVED or REJECTED (finance.approve, from
 `GET /api/v1/invoices/pending`), then PAID with a `paymentReference` (finance.pay, from
 `GET /api/v1/invoices/payable`). Whoever records, approves and pays an invoice must be three
 different people. `GET /api/v1/summary` totals invoices by status. Each step goes to Audit and
-notifies the recorder; approvers hear of new invoices and payers of approved ones. Budgets, cost
-centres, commitments, receivables and revenue are not implemented.
+notifies the recorder; approvers hear of new invoices and payers of approved ones.
+
+Every invoice is charged to a cost centre's budget for the fiscal year of its invoice date. Fiscal
+years run 1 July to 30 June and are numbered by the year they start (2026 is 2026/27).
+`POST /api/v1/cost-centres` (`code`, `name`) and `PATCH /api/v1/cost-centres/:id` (`name`,
+`active`) need finance.approve; a closed cost centre takes no new invoices.
+`PUT /api/v1/budgets` (`costCentreId`, `fiscalYear`, `amount`, finance.approve) sets a budget.
+Invoices that are not rejected never add up to more than the budget: recording one reserves its
+amount, rejecting it releases it, and a budget cannot be cut below what invoices already take.
+`GET /api/v1/budgets?fiscalYear=` lists each cost centre's budget with what is reserved (recorded
+or approved), spent (paid) and available. Invoices recorded before budgets existed are charged to
+no cost centre. Commitments from approved requisitions, budget transfers, receivables and revenue
+are not implemented.

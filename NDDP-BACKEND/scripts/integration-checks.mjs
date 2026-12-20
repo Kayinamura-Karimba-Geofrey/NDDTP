@@ -598,15 +598,36 @@ export async function verify(url) {
   });
   const billable = await call('finance/billable-orders', clerkSession.accessToken);
   assert.equal(billable.find((o) => o.id === po.id).uninvoiced, 5);
+  // The manager opens a cost centre whose budget holds exactly this invoice.
+  const today = new Date().toISOString().slice(0, 10);
+  const fiscalYear = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 7 ? 1 : 0);
+  await call('finance/cost-centres', clerkSession.accessToken, { code: 'X', name: 'X' }, 403);
+  const centre = await call(
+    'finance/cost-centres',
+    approverSession.accessToken,
+    { code: 'CC-' + tag, name: 'Integration ' + tag },
+    201,
+  );
+  const allowance = { costCentreId: centre.id, fiscalYear, amount: 4499 };
+  await call('finance/budgets', approverSession.accessToken, allowance, 200, 'PUT');
   const bill = {
+    costCentreId: centre.id,
     orderId: po.id,
     invoiceNumber: 'INT-' + tag,
-    invoiceDate: new Date().toISOString().slice(0, 10),
+    invoiceDate: today,
     quantity: 5,
     unitPrice: 900,
   };
   await call('finance/invoices', employeeToken, bill, 403);
   await call('finance/invoices', clerkSession.accessToken, { ...bill, quantity: 6 }, 409);
+  await call('finance/invoices', clerkSession.accessToken, bill, 409);
+  await call(
+    'finance/budgets',
+    approverSession.accessToken,
+    { ...allowance, amount: 4500 },
+    200,
+    'PUT',
+  );
   const bookedInvoice = await call('finance/invoices', clerkSession.accessToken, bill, 201);
   assert.deepEqual([bookedInvoice.match, bookedInvoice.amount], ['MATCHED', 4500]);
   await call('finance/invoices', clerkSession.accessToken, bill, 409);
@@ -618,6 +639,16 @@ export async function verify(url) {
   await call(invoicePath, approverSession.accessToken, payment, 403, 'PATCH');
   const settled = await call(invoicePath, token, payment, 200, 'PATCH');
   assert.equal(settled.status, 'PAID');
+  const budgets = await call('finance/budgets?fiscalYear=' + fiscalYear, clerkSession.accessToken);
+  const line = budgets.data.find((b) => b.costCentreId === centre.id);
+  assert.deepEqual([line.spent, line.available], [4500, 0]);
+  await call(
+    'finance/cost-centres/' + centre.id,
+    approverSession.accessToken,
+    { active: false },
+    200,
+    'PATCH',
+  );
   let settledNotices = false;
   for (let i = 0; i < 25 && !settledNotices; i++) {
     const logs = await call('audit/audit-logs', token);
@@ -637,7 +668,9 @@ export async function verify(url) {
   assert.ok(settledNotices, 'finance audit and notifications');
   for (const grant of financeRoles)
     await call('authorization/assignments/revoke', token, grant, 201);
-  console.log('Passed finance invoice matching, approval, payment, audit and notifications');
+  console.log(
+    'Passed finance budgets, invoice matching, approval, payment, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
