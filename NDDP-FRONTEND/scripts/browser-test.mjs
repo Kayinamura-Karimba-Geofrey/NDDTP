@@ -604,6 +604,60 @@ export async function verifyBrowser(gateway, served = false) {
       await payerPage.close();
       assert.deepEqual(errors, []);
       console.log('Passed finance budget, invoice exception, approval and payment');
+      // Visitors: the admin opens a site, an employee hosts, the admin approves and admits.
+      const siteCode = 'BS-' + tag;
+      await page.goto('/visitors/sites');
+      const siteField = scoped('Add a site');
+      await siteField('code').fill(siteCode);
+      await siteField('name').fill('Browser gate');
+      await siteField('location').fill('Kigali');
+      await button('Add site').click();
+      await page.locator('article').filter({ hasText: siteCode }).waitFor();
+      const guestName = 'Browser guest ' + tag;
+      await employee.goto('/visitors/requests/mine');
+      await employee
+        .locator('[name="siteId"] option', { hasText: siteCode })
+        .waitFor({ state: 'attached' });
+      await pick(employee.locator('[name="siteId"]'), siteCode);
+      await employee.locator('[name="visitorName"]').fill(guestName);
+      await employee.locator('[name="idNumber"]').fill('PB' + tag);
+      await employee.locator('[name="purpose"]').fill('Browser meeting');
+      await employee.locator('[name="startAt"]').fill(local(0.25));
+      await employee.locator('[name="endAt"]').fill(local(3));
+      await employee.getByRole('button', { name: 'Request visit' }).click();
+      const myGuest = employee.locator('article').filter({ hasText: guestName });
+      await myGuest.getByText(/^PENDING ·/).waitFor();
+      await page.goto('/visitors/requests/pending');
+      const toClear = page.locator('article').filter({ hasText: guestName });
+      await toClear.getByLabel('Decision').selectOption('APPROVED');
+      await toClear.getByRole('button', { name: 'Confirm decision' }).click();
+      await toClear.waitFor({ state: 'detached' });
+      await page.goto('/visitors/check-in');
+      const arriving = page.locator('article').filter({ hasText: guestName });
+      await arriving.getByLabel('Badge number').fill('V-' + tag);
+      await arriving.getByRole('button', { name: 'Check in' }).click();
+      await arriving.waitFor({ state: 'detached' });
+      await page.goto('/visitors/on-site');
+      const inside = page.locator('article').filter({ hasText: guestName });
+      await inside.getByText('Badge V-' + tag, { exact: false }).waitFor();
+      await inside.getByRole('button', { name: 'Check out' }).click();
+      await inside.waitFor({ state: 'detached' });
+      await employee.reload();
+      await myGuest.getByText(/^CHECKED OUT ·/).waitFor();
+      // A denial the admin adds must be lifted by someone else.
+      await page.goto('/visitors/blacklist');
+      const denyField = scoped('Deny a person entry');
+      await denyField('name').fill('Denied ' + tag);
+      await denyField('idNumber').fill('DN' + tag);
+      await denyField('reason').fill('Browser check');
+      await button('Add to denied list').click();
+      await page
+        .locator('article')
+        .filter({ hasText: 'Denied ' + tag })
+        .getByText('Another security officer must lift your denial.')
+        .waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed visitor site, request, approval, check-in, check-out and denial');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

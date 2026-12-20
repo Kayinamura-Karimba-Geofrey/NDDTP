@@ -91,6 +91,7 @@ function Overview({ service }: { service?: Domain }) {
             ['/inventory/dashboard', 'Stock requests'],
             ['/fleet/dashboard', 'My trips'],
             ['/procurement/dashboard', 'My requisitions'],
+            ['/visitors/requests/mine', 'My visitors'],
             ['/auth/security', 'Account security'],
             ['/auth/sessions', 'Sessions'],
             ['/auth/login-history', 'Login history'],
