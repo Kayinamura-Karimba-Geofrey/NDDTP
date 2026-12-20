@@ -85,6 +85,7 @@ function Overview({ service }: { service?: Domain }) {
             ['/leave/dashboard', 'Leave management'],
             ['/calendar/dashboard', 'My calendar'],
             ['/training/dashboard', 'My learning'],
+            ['/performance/dashboard', 'My performance'],
             ['/auth/security', 'Account security'],
             ['/auth/sessions', 'Sessions'],
             ['/auth/login-history', 'Login history'],
