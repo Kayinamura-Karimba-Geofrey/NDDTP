@@ -16,6 +16,7 @@
     { "name": "inventory", "delivery": true },
     { "name": "fleet", "delivery": true },
     { "name": "procurement", "delivery": true, "calls": ["inventory"] },
-    { "name": "finance", "delivery": true, "calls": ["procurement"] }
+    { "name": "finance", "delivery": true, "calls": ["procurement"] },
+    { "name": "visitor", "delivery": true }
   ]
 }

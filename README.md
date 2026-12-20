@@ -5,7 +5,7 @@
 | [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway, NestJS Auth and fifteen Node.js platform services |
 | [NDDP-FRONTEND](./NDDP-FRONTEND/) | React 19 enterprise web application |
 
-The gateway registers 35 service keys. Sixteen have implementations in this repository.
+The gateway registers 35 service keys. Seventeen have implementations in this repository.
 Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification, Personnel, Leave, Calendar, Training, Performance, Recruitment, Welfare, Inventory, Fleet, Procurement and Finance use NestJS and PostgreSQL. See the platform guide for individual service requirements.
 The remaining services require external upstreams or mock mode.
 
@@ -17,7 +17,7 @@ Set VITE_ENABLE_MOCK_API=false for live queries. Some screens still use static d
 
 ## Backend
 
-See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all sixteen services locally.
+See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all seventeen services locally.
 
 ```bash
 cd NDDP-BACKEND
@@ -39,7 +39,7 @@ npm run gateway:dev
 ### Integration tests
 
 With Node 24, Docker and both backend and gateway dependencies installed, run
-`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all sixteen services,
+`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all seventeen services,
 starts disposable PostgreSQL and Redis containers on loopback, and seeds isolated test accounts.
 It checks authentication, MFA, permissions, personnel, audit, in-app delivery, leave, private events, training enrolment, performance reviews, recruitment, welfare assistance, inventory, fleet trips, role administration, procurement, invoices, refresh and logout
 through HTTP. It does not require your local .env files or a running development stack.
@@ -59,7 +59,7 @@ Demo accounts (development only — seeded by `npm run seed`, never in productio
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the sixteen-service production Blueprint in render.production.yaml and local release checks.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the seventeen-service production Blueprint in render.production.yaml and local release checks.
 
 ## Security
 

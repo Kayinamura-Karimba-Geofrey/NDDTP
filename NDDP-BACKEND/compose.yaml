@@ -202,6 +202,17 @@ services:
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
       PROCUREMENT_SERVICE_URL: http://procurement:3016/api/v1
+  visitor:
+    <<: *node
+    command: ["node","services/platform/dist/visitor.js"]
+    environment:
+      <<: *env
+      PORT: "3021"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_visitor
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
   # END GENERATED services
   gateway:
     <<: *node
@@ -232,6 +243,7 @@ services:
       fleet: {condition: service_healthy}
       procurement: {condition: service_healthy}
       finance: {condition: service_healthy}
+      visitor: {condition: service_healthy}
       # END GENERATED gateway-depends
     environment:
       TRUST_PROXY_HOPS: "0"
@@ -252,6 +264,7 @@ services:
       SERVICE_URL_FLEET: http://fleet:3017
       SERVICE_URL_PROCUREMENT: http://procurement:3016
       SERVICE_URL_FINANCE: http://finance:3020
+      SERVICE_URL_VISITOR: http://visitor:3021
       # END GENERATED gateway-urls
 volumes:
   data:

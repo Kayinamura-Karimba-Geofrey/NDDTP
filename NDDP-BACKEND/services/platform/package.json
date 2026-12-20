@@ -21,6 +21,7 @@
     "welfare": "node dist/welfare.js",
     "inventory": "node dist/inventory.js",
     "fleet": "node dist/fleet.js",
+    "visitor": "node dist/visitor.js",
     "procurement": "node dist/procurement.js",
     "finance": "node dist/finance.js"
   },

@@ -671,6 +671,85 @@ export async function verify(url) {
   console.log(
     'Passed finance budgets, invoice matching, approval, payment, audit and notifications',
   );
+  // Visitors: an employee hosts, security officers approve and admit; denials take two officers
+  // to lift, and identity numbers never leave the service.
+  const guardRole = { userId: clerk.id, roleCode: 'SECURITY_OFFICER' };
+  await call('authorization/assignments', token, guardRole, 201);
+  await renew();
+  const gate = await call(
+    'visitor/sites',
+    token,
+    { code: 'IG-' + tag, name: 'Integration gate', location: 'Kigali' },
+    201,
+  );
+  await call('visitor/sites', employeeToken, { code: 'X1', name: 'X', location: 'X' }, 403);
+  const idNumber = 'NID' + tag + '77';
+  const guest = {
+    siteId: gate.id,
+    visitorName: 'Integration guest',
+    idType: 'NATIONAL_ID',
+    idNumber,
+    purpose: 'Meeting',
+    startAt: hours(0.25),
+    endAt: hours(2),
+  };
+  const stay = await call('visitor/visits', employeeToken, guest, 201);
+  const barred = await call(
+    'visitor/visits',
+    employeeToken,
+    { ...guest, idNumber: 'BAR' + tag, visitorName: 'Barred guest' },
+    201,
+  );
+  await call('visitor/visits/pending', employeeToken, undefined, 403);
+  const ban = await call(
+    'visitor/denied',
+    token,
+    { idType: 'NATIONAL_ID', idNumber: 'BAR' + tag, name: 'Barred guest', reason: 'Test' },
+    201,
+  );
+  await call(
+    'visitor/visits/' + barred.id,
+    clerkSession.accessToken,
+    { status: 'APPROVED' },
+    409,
+    'PATCH',
+  );
+  await call('visitor/denied/' + ban.id, token, { active: false }, 403, 'PATCH');
+  await call('visitor/denied/' + ban.id, clerkSession.accessToken, { active: false }, 200, 'PATCH');
+  const stayPath = 'visitor/visits/' + stay.id;
+  await call(stayPath, employeeToken, { status: 'APPROVED' }, 403, 'PATCH');
+  await call(stayPath, token, { status: 'APPROVED' }, 200, 'PATCH');
+  await call(
+    stayPath,
+    clerkSession.accessToken,
+    { status: 'CHECKED_IN', badge: 'T-' + tag },
+    200,
+    'PATCH',
+  );
+  const present = await call('visitor/visits/on-site?siteId=' + gate.id, token);
+  assert.deepEqual(
+    present.data.map((v) => v.id),
+    [stay.id],
+  );
+  await call(stayPath, token, { status: 'CHECKED_OUT' }, 200, 'PATCH');
+  let admitted = false;
+  for (let i = 0; i < 25 && !admitted; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const guards = await call('notification/notifications/inbox', clerkSession.accessToken);
+    const ref = stay.reference;
+    admitted =
+      logs.data.some((r) => r.action === 'visitor.visit_checked_out' && r.correlationId === ref) &&
+      notices.data.some((r) => r.title === 'Your visitor for ' + ref + ' has arrived') &&
+      guards.data.some((r) => r.title === 'Visit request ' + ref + ' submitted');
+    if (admitted) assert.ok(!JSON.stringify([logs, notices, guards]).includes(idNumber));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(admitted, 'visitor audit and notifications');
+  await call('authorization/assignments/revoke', token, guardRole, 201);
+  console.log(
+    'Passed visitor approval, denied list, gate check-in and out, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -722,6 +801,7 @@ export async function verify(url) {
     'fleet/trips/me',
     'procurement/requisitions/me',
     'finance/invoices',
+    'visitor/visits/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

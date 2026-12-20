@@ -296,3 +296,25 @@ amount, rejecting it releases it, and a budget cannot be cut below what invoices
 or approved), spent (paid) and available. Invoices recorded before budgets existed are charged to
 no cost centre. Commitments from approved requisitions, budget transfers, receivables and revenue
 are not implemented.
+
+## Visitor
+
+Run `npm run visitor` on port 3021 with a dedicated database and the same internal key and service
+URLs as Leave. SECURITY_OFFICER holds visitor.manage; every signed-in user can host visitors.
+
+`GET /api/v1/sites` lists open sites; `POST /api/v1/sites` (`code`, `name`, `location`) and
+`PATCH /api/v1/sites/:id` (`active`) need visitor.manage. `POST /api/v1/visits` requests a visit
+(`siteId`, `visitorName`, `organisation`, `idType` NATIONAL_ID, PASSPORT or OTHER, `idNumber`,
+`purpose`, `startAt`, `endAt`; at most seven days), and `GET /api/v1/visits/me` lists the host's
+visits. `PATCH /api/v1/visits/:id` takes CANCELLED from the host, and APPROVED or REJECTED (from
+`GET /api/v1/visits/pending`), CHECKED_IN with a `badge` (from `GET /api/v1/visits/arrivals`, up to an
+hour before the start) and CHECKED_OUT (from `GET /api/v1/visits/on-site`) from security officers
+other than the host. A badge is held by one visitor at a time per site.
+
+`POST /api/v1/denied` (`idType`, `idNumber`, `name`, `reason`) puts a person on the denied list;
+approval and check-in are refused for them, and the queues flag them. Hosts are not told. Another
+officer must lift a denial with `PATCH /api/v1/denied/:id` (`active: false`). Identity numbers are
+compared without spaces, in capitals. Audit records and notifications carry only visit references:
+the host hears of each decision, arrival and departure, and officers hear of new requests.
+`GET /api/v1/summary` counts who is on site, expected and awaiting approval at each site. Badge
+printing, pre-registered frequent visitors, escorts and vehicle passes are not implemented.

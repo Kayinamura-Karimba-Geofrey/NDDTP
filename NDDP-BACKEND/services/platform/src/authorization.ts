@@ -44,6 +44,7 @@ const policy: Record<string, string[]> = {
   FINANCE_OFFICER: ['finance.manage', 'finance.pay'],
   FINANCE_MANAGER: ['finance.manage', 'finance.approve'],
   FLEET_MANAGER: ['fleet.manage'],
+  SECURITY_OFFICER: ['visitor.manage'],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: ['recruitment.manage'],
 };
@@ -141,6 +142,11 @@ class Authorization {
   @Access('internal')
   procurementApprovers() {
     return this.holders('procurement.approve');
+  }
+  @Get('internal/visitor-officers')
+  @Access('internal')
+  visitorOfficers() {
+    return this.holders('visitor.manage');
   }
   @Get('internal/fleet-managers')
   @Access('internal')
