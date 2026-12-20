@@ -159,3 +159,27 @@ Vacancy and application events go to Audit through the outbox. Internal applican
 in-app at each stage, and recruiters are notified of new applications. External candidates have
 no account, so they receive nothing from the platform. Requisitions, interviews scheduling,
 assessments, offers documents and onboarding are not implemented.
+
+## Welfare
+
+Run `npm run welfare` on port 3009 with a dedicated database and the same internal key and service
+URLs as Leave. Amounts are whole Rwandan francs. Holders of welfare.manage (HR managers and super
+admins) create programs with `POST /api/v1/programs` (`code`, `name`, `budget`, `maxAward` and
+optional `category` of FINANCIAL, EMERGENCY, EDUCATION, HOUSING or HEALTH and `description`), and
+change the budget or close and reopen a program with `PATCH /api/v1/programs/:id`. A budget can
+never drop below the amount already approved. `GET /api/v1/programs` shows active programs and
+award limits to everyone; managers also see budget, approved and remaining amounts, and add
+`?status=ALL` for closed programs.
+
+Employees request help with `POST /api/v1/requests` (`programId`, `amount` up to the program's
+maximum, `reason` and optional `urgent`), hold one pending request per program, and cancel it while
+pending. Managers see the queue at `GET /api/v1/requests/pending`, urgent requests first and
+without their own, and everything at `GET /api/v1/requests`. `PATCH /api/v1/requests/:id/status`
+takes APPROVED (optional smaller `approvedAmount`), REJECTED or, once approved, PAID, with optional
+`comments`. Nobody decides or pays their own request, and approvals serialize on the program so
+they can never exceed its budget.
+
+Program changes and request events go to Audit through the outbox. Requesters are notified in-app
+at each step and managers of new requests. The reason stays between the requester and welfare
+managers; audit records and notices carry only the reference. Benefits enrolment, counselling,
+family support, wellness programs, events and documents are not implemented.

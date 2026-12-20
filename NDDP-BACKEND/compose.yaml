@@ -142,6 +142,17 @@ services:
       AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
+  welfare:
+    <<: *node
+    command: ["node","services/platform/dist/welfare.js"]
+    environment:
+      <<: *env
+      PORT: "3009"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_welfare
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
   # END GENERATED services
   gateway:
     <<: *node
@@ -167,6 +178,7 @@ services:
       training: {condition: service_healthy}
       performance: {condition: service_healthy}
       recruitment: {condition: service_healthy}
+      welfare: {condition: service_healthy}
       # END GENERATED gateway-depends
     environment:
       TRUST_PROXY_HOPS: "0"
@@ -182,6 +194,7 @@ services:
       SERVICE_URL_TRAINING: http://training:3011
       SERVICE_URL_PERFORMANCE: http://performance:3012
       SERVICE_URL_RECRUITMENT: http://recruitment:3007
+      SERVICE_URL_WELFARE: http://welfare:3009
       # END GENERATED gateway-urls
 volumes:
   data:

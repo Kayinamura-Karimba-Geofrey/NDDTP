@@ -17,7 +17,8 @@
     "training": "node dist/training.js",
     "performance": "node dist/performance.js",
     "leave": "node dist/leave.js",
-    "recruitment": "node dist/recruitment.js"
+    "recruitment": "node dist/recruitment.js",
+    "welfare": "node dist/welfare.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

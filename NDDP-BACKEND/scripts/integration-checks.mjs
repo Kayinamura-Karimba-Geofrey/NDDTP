@@ -312,6 +312,53 @@ export async function verify(url) {
   console.log(
     'Passed recruitment vacancies, pipeline stages, hiring limit, privacy, audit and notifications',
   );
+  const fundCode = 'INT-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const fund = { code: fundCode, name: 'Integration fund', budget: 100000, maxAward: 80000 };
+  await call('welfare/programs', employeeToken, fund, 403);
+  await call('welfare/programs', officer.accessToken, fund, 403);
+  const program = await call('welfare/programs', token, fund, 201);
+  const offered = await call('welfare/programs', employeeToken);
+  assert.ok(offered.some((p) => p.id === program.id && p.budget === undefined));
+  const ask = {
+    programId: program.id,
+    amount: 70000,
+    reason: 'Private hardship reason',
+    urgent: true,
+  };
+  await call('welfare/requests', employeeToken, { ...ask, amount: 90000 }, 400);
+  const plea = await call('welfare/requests', employeeToken, ask, 201);
+  await call('welfare/requests', employeeToken, ask, 409);
+  await call('welfare/requests/pending', employeeToken, undefined, 403);
+  await call('welfare/requests/pending', officer.accessToken, undefined, 403);
+  const pleaPath = 'welfare/requests/' + plea.id + '/status';
+  await call(pleaPath, employeeToken, { status: 'APPROVED' }, 403, 'PATCH');
+  await call(pleaPath, token, { status: 'PAID' }, 409, 'PATCH');
+  await call(pleaPath, token, { status: 'APPROVED', approvedAmount: 60000 }, 200, 'PATCH');
+  await call(pleaPath, token, { status: 'PAID' }, 200, 'PATCH');
+  const funds = await call('welfare/programs', token);
+  assert.equal(funds.find((p) => p.id === program.id).remaining, 40000);
+  await call('welfare/programs/' + program.id, token, { budget: 50000 }, 409, 'PATCH');
+  let supported = false;
+  for (let i = 0; i < 25 && !supported; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const managers = await call('notification/notifications/inbox', token);
+    const ref = plea.reference;
+    supported =
+      logs.data.some((r) => r.action === 'welfare.request_paid' && r.correlationId === ref) &&
+      logs.data.some(
+        (r) => r.action === 'welfare.program_created' && r.correlationId === fundCode,
+      ) &&
+      notices.data.some((r) => r.title === 'Welfare request ' + ref + ' approved') &&
+      notices.data.some((r) => r.title === 'Welfare request ' + ref + ' paid') &&
+      managers.data.some((r) => r.title === 'Welfare request ' + ref + ' submitted');
+    if (supported) assert.ok(!JSON.stringify([logs, notices, managers]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(supported, 'welfare audit and notifications');
+  console.log(
+    'Passed welfare programs, budget control, approval, payment, privacy, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -358,6 +405,7 @@ export async function verify(url) {
     'training/enrollments/me',
     'performance/reviews/me',
     'recruitment/applications/me',
+    'welfare/requests/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

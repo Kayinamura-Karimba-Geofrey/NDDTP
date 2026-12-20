@@ -44,6 +44,11 @@ class Notification {
   receiveRecruitment(@Body() event: Input) {
     return this.deliver('recruitment', 'Open Recruitment to view the application.', event);
   }
+  @Post('internal/welfare-events')
+  @Access('internal')
+  receiveWelfare(@Body() event: Input) {
+    return this.deliver('welfare', 'Open Welfare to view the request.', event);
+  }
   @Post('internal/training-events')
   @Access('internal')
   receiveTraining(@Body() event: Input) {
@@ -98,7 +103,7 @@ class Notification {
       [user],
     );
     const rows = await this.db.query(
-      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender IN ('leave','training','performance','recruitment') THEN sender ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
+      `SELECT *, 'IN_APP' AS channel,CASE WHEN sender IN ('leave','training','performance','recruitment','welfare') THEN sender ELSE 'notification' END AS "sourceService"  FROM messages WHERE recipient=$1 ORDER BY "createdAt" DESC,id LIMIT $2 OFFSET $3`,
       [user, paging.limit, paging.offset],
     );
     return { ...envelope(rows, Number(total), paging), unreadCount: Number(unread) };
