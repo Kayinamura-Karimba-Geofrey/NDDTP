@@ -90,6 +90,7 @@ function Overview({ service }: { service?: Domain }) {
             ['/welfare/dashboard', 'My welfare'],
             ['/inventory/dashboard', 'Stock requests'],
             ['/fleet/dashboard', 'My trips'],
+            ['/procurement/dashboard', 'My requisitions'],
             ['/auth/security', 'Account security'],
             ['/auth/sessions', 'Sessions'],
             ['/auth/login-history', 'Login history'],

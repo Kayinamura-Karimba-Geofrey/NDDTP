@@ -454,6 +454,83 @@ export async function verifyBrowser(gateway, served = false) {
       assert.equal(await page.getByRole('button', { name: 'Revoke' }).count(), 0);
       assert.deepEqual(errors, []);
       console.log('Passed role grant and revocation from the user page');
+      // Procurement: the department manager approves and, as a temporary storekeeper, receives.
+      const manager = DEMO_USERS.find((u) => u.roleCode === 'DEPARTMENT_MANAGER');
+      const setStorekeeper = async (on) => {
+        await page.goto('/users/' + manager.id);
+        const held = page.getByRole('row').filter({ hasText: 'STOREKEEPER' });
+        if (on) {
+          await page
+            .locator('[name="roleCode"] option', { hasText: 'STOREKEEPER' })
+            .waitFor({ state: 'attached' });
+          await page.locator('[name="roleCode"]').selectOption('STOREKEEPER');
+          await button('Grant role').click();
+          await held.waitFor();
+        } else {
+          page.once('dialog', (dialog) => dialog.accept());
+          await held.getByRole('button', { name: 'Revoke' }).click();
+          await held.waitFor({ state: 'detached' });
+        }
+      };
+      await setStorekeeper(true);
+      const approverPage = await openPage();
+      await login(approverPage, manager);
+      const justification = 'Browser justification ' + tag;
+      await employee.goto('/procurement/dashboard');
+      await pick(employee.locator('[name="itemId"]'), 'BI-' + tag);
+      await employee.locator('[name="quantity"]').fill('3');
+      await employee.locator('[name="estimatedPrice"]').fill('500');
+      await employee.locator('[name="justification"]').fill(justification);
+      await employee.getByRole('button', { name: 'Submit requisition' }).click();
+      const myPurchase = employee.locator('article').filter({ hasText: justification });
+      await myPurchase.getByText(/^PENDING ·/).waitFor();
+      await approverPage.goto('/procurement/approvals');
+      const toApprove = approverPage.locator('article').filter({ hasText: justification });
+      await toApprove.getByLabel('Decision').selectOption('APPROVED');
+      await toApprove.getByRole('button', { name: 'Confirm decision' }).click();
+      await toApprove.waitFor({ state: 'detached' });
+      await page.goto('/procurement/requisitions');
+      const toOrder = page.locator('article').filter({ hasText: justification });
+      await toOrder.getByText('Order', { exact: true }).click();
+      await toOrder
+        .locator('[name="supplierId"] option', { hasText: 'KGL-SUP' })
+        .waitFor({ state: 'attached' });
+      await pick(toOrder.locator('[name="supplierId"]'), 'KGL-SUP');
+      await toOrder.getByRole('button', { name: 'Issue purchase order' }).click();
+      await toOrder.getByText(/^ORDERED ·/).waitFor();
+      const itemName = 'Browser item ' + tag;
+      await page.goto('/procurement/receipts');
+      await page
+        .locator('article')
+        .filter({ hasText: itemName })
+        .getByText('Another storekeeper must receive your own order.')
+        .waitFor();
+      await approverPage.goto('/procurement/receipts');
+      const toReceive = approverPage.locator('article').filter({ hasText: itemName });
+      await toReceive.getByText('Receive', { exact: true }).click();
+      await toReceive
+        .locator('[name="warehouseId"] option', { hasText: 'BW-' + tag })
+        .waitFor({ state: 'attached' });
+      await pick(toReceive.locator('[name="warehouseId"]'), 'BW-' + tag);
+      await toReceive.getByRole('button', { name: 'Record delivery' }).click();
+      // Storekeepers list only open orders, so a fully received order leaves the list.
+      await toReceive.waitFor({ state: 'detached' });
+      await employee.reload();
+      await myPurchase.getByText(/RECEIVED \(3 received\)/).waitFor();
+      // The delivery reaches Inventory through the outbox within a few seconds.
+      let restocked = false;
+      for (let i = 0; i < 20 && !restocked; i++) {
+        await page.goto('/inventory/stock-levels');
+        const level = page.locator('article').filter({ hasText: 'BI-' + tag });
+        await level.waitFor();
+        restocked = (await level.getByText(/^5 box in stock/).count()) > 0;
+        if (!restocked) await page.waitForTimeout(500);
+      }
+      assert.ok(restocked, 'delivered stock in inventory');
+      await setStorekeeper(false);
+      await approverPage.close();
+      assert.deepEqual(errors, []);
+      console.log('Passed procurement requisition, approval, order, delivery and restock');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );
