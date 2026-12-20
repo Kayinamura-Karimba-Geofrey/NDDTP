@@ -1,6 +1,8 @@
 import { baseApi, serviceQuery } from '@/services/api/base-api';
 import type { Domain } from './catalog';
 export type Row = Record<string, unknown> & { id: string };
+// Services with their own live screens. Add a service here when its screen is connected.
+type Workflow = 'leave' | 'calendar' | 'training' | 'performance' | 'recruitment' | 'welfare';
 export type List = {
   unreadCount?: number;
   data: Row[];
@@ -8,13 +10,7 @@ export type List = {
 };
 export const liveApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    liveList: build.query<
-      List,
-      {
-        service: Domain | 'leave' | 'calendar' | 'training' | 'performance' | 'recruitment';
-        path: string;
-      }
-    >({
+    liveList: build.query<List, { service: Domain | Workflow; path: string }>({
       query: ({ service, path }) => serviceQuery(service, path),
       transformResponse: (value: Row[] | List) => (Array.isArray(value) ? { data: value } : value),
       providesTags: (_r, _e, { service }) => [{ type: 'LiveRecords', id: service }],
@@ -35,14 +31,7 @@ export const liveApi = baseApi.injectEndpoints({
     saveLiveRecord: build.mutation<
       Row | undefined,
       {
-        service:
-          | 'personnel'
-          | 'notification'
-          | 'leave'
-          | 'calendar'
-          | 'training'
-          | 'performance'
-          | 'recruitment';
+        service: 'personnel' | 'notification' | Workflow;
         path: string;
         body?: Record<string, unknown>;
         method?: 'POST' | 'PUT' | 'PATCH';

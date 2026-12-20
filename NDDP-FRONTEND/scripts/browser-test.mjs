@@ -269,6 +269,46 @@ export async function verifyBrowser(gateway, served = false) {
       await mineApp.locator('li').filter({ hasText: 'HIRED' }).waitFor();
       assert.deepEqual(errors, []);
       console.log('Passed recruitment vacancy, application, pipeline stages and hiring');
+      const fundName = 'Browser fund ' + crypto.randomUUID().slice(0, 8);
+      await page.goto('/welfare/programs');
+      const fundForm = page.locator('form').filter({ hasText: 'Add program' });
+      const fundField = (name) => fundForm.locator('[name="' + name + '"]');
+      await fundField('code').fill('BF-' + crypto.randomUUID().slice(0, 8));
+      await fundField('name').fill(fundName);
+      await fundField('budget').fill('100000');
+      await fundField('maxAward').fill('50000');
+      await button('Add program').click();
+      const fundCard = page.locator('article').filter({ hasText: fundName });
+      await fundCard.getByText(/remaining/).waitFor();
+      const reason = 'Browser welfare reason ' + crypto.randomUUID().slice(0, 8);
+      await employee.goto('/welfare/dashboard');
+      const fundOption = employee
+        .locator('[name="programId"] option')
+        .filter({ hasText: fundName });
+      await employee
+        .locator('[name="programId"]')
+        .selectOption(await fundOption.getAttribute('value'));
+      await employee.locator('[name="amount"]').fill('40000');
+      await employee.locator('[name="reason"]').fill(reason);
+      await employee.getByRole('button', { name: 'Submit request' }).click();
+      const plea = employee.locator('article').filter({ hasText: reason });
+      await plea.getByText(/^PENDING ·/).waitFor();
+      await page.goto('/welfare/approvals');
+      const review = page.locator('article').filter({ hasText: reason });
+      await review.getByLabel('Decision').selectOption('APPROVED');
+      await review.getByLabel('Approved amount').fill('30000');
+      await review.getByLabel('Comments').fill('Browser partial award');
+      await review.getByRole('button', { name: 'Confirm decision' }).click();
+      await review.waitFor({ state: 'detached' });
+      await page.goto('/welfare/applications');
+      const ledger = page.locator('article').filter({ hasText: reason });
+      await ledger.getByRole('button', { name: 'Mark paid' }).click();
+      await ledger.getByText(/^PAID ·/).waitFor();
+      await employee.reload();
+      await plea.getByText(/^PAID ·.*approved/).waitFor();
+      await plea.getByText('Comments: Browser partial award').waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed welfare program, request, partial approval and payment');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );
