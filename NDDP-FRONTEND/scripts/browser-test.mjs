@@ -223,6 +223,52 @@ export async function verifyBrowser(gateway, served = false) {
       await mine.getByText(/Rating: 5 · Outstanding/).waitFor();
       assert.deepEqual(errors, []);
       console.log('Passed performance cycle, objective progress, self-assessment and review');
+      const jobTitle = 'Browser vacancy ' + crypto.randomUUID().slice(0, 8);
+      const closing = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+      await page.goto('/recruitment/vacancies');
+      await field('title').fill(jobTitle);
+      await field('department').fill('IT');
+      await field('location').fill('Kigali');
+      await field('closingDate').fill(closing);
+      await button('Post vacancy').click();
+      await page
+        .locator('article')
+        .filter({ hasText: jobTitle })
+        .getByText(/OPEN · 0 hired/)
+        .waitFor();
+      await employee.goto('/recruitment/dashboard');
+      const job = employee.locator('article').filter({ hasText: jobTitle });
+      await job.getByText('Apply', { exact: true }).click();
+      await job.locator('[name="coverNote"]').fill('Browser cover note');
+      await job.getByRole('button', { name: 'Submit application' }).click();
+      await job.getByText('You have applied.').waitFor();
+      const mineApp = employee
+        .locator('article')
+        .filter({ hasText: jobTitle })
+        .filter({ hasText: 'INTERNAL' });
+      await mineApp.getByText(/APPLIED/).waitFor();
+      await page.goto('/recruitment/applications');
+      const candidateCard = page
+        .locator('article')
+        .filter({ hasText: jobTitle })
+        .filter({ hasText: 'Browser cover note' });
+      for (const step of ['SCREENING', 'INTERVIEW', 'OFFER', 'HIRED']) {
+        await candidateCard.getByLabel('Next stage').selectOption(step);
+        await candidateCard.getByRole('button', { name: 'Update stage' }).click();
+        await candidateCard.getByText(new RegExp('^' + step + ' ·')).waitFor();
+      }
+      await page.goto('/recruitment/vacancies');
+      await page
+        .locator('article')
+        .filter({ hasText: jobTitle })
+        .getByText(/FILLED · 1 hired/)
+        .waitFor();
+      await employee.reload();
+      await mineApp.getByText(/^HIRED ·/).waitFor();
+      await mineApp.getByText('History', { exact: true }).click();
+      await mineApp.locator('li').filter({ hasText: 'HIRED' }).waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Passed recruitment vacancy, application, pipeline stages and hiring');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

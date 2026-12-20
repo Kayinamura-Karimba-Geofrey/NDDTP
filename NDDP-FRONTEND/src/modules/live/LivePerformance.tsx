@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { Button, Input } from '@/components/ui';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { useAppSelector } from '@/store';
+import { LazyDetails } from './LazyDetails';
 import { useLiveListQuery, useSaveLiveRecordMutation, type Row } from './api';
 
 const labels: Record<string, string> = {
@@ -280,10 +281,9 @@ export default function LivePerformance({ view }: { view: string }) {
           {!reviews.currentData.data.length && <p>No reviews waiting.</p>}
           {reviews.currentData.data.map((r) => (
             <ReviewCard key={r.id} row={r}>
-              <details>
-                <summary className="cursor-pointer underline">Objectives</summary>
+              <LazyDetails summary="Objectives">
                 <Objectives userId={String(r.userId)} />
-              </details>
+              </LazyDetails>
               <form
                 className="grid max-w-xl gap-3"
                 onSubmit={submitter('/reviews/' + encodeURIComponent(r.id), ['rating'], 'PATCH')}
