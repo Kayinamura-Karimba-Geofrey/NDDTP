@@ -31,6 +31,21 @@ Run npm run personnel on port 3006. Personnel reads require personnel.read, writ
 SUPER_ADMIN has both. Create with firstName, lastName, employeeNumber and serviceNumber. PUT updates selected fields.
 Related records require personnelId except units and positions. Transfer and promotion records are historical entries and do not apply approvals or change the profile automatically.
 
+## Adding a service
+
+`services/manifest.json` (from NDDP-BACKEND) lists every service this repository runs. To add one:
+
+1. Write `services/platform/src/<name>.ts` exporting a `Service`, using the port from
+   `shared/service-registry.json`. Use the outbox in `src/outbox.ts` for audit and notifications.
+2. Add the service to the manifest. Set `internal` if it needs INTERNAL_SERVICE_KEY, or
+   `delivery` if it forwards outbox events to Authorization, Audit and Notification.
+3. Run `npm run services:sync`. It regenerates the marked parts of `compose.yaml` and
+   `render.production.yaml`, `scripts/init-platform.sql` and the npm start script. The startup,
+   integration and release scripts read the manifest directly. CI runs `npm run services:check`
+   and fails if any of these files is out of date.
+4. Add unit tests, checks in `scripts/integration-checks.mjs`, a section in this guide, and a
+   Neon database in production. Existing local Compose volumes need `createdb nddtp_<name>`.
+
 ## Session checks
 
 Set AUTH_SERVICE_URL to the private Auth API base, including /api/v1, on each platform service.

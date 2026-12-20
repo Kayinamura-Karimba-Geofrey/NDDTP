@@ -17,6 +17,8 @@
     "standardize": "node scripts/standardize-services.mjs",
     "build:all": "node scripts/build-all-services.mjs",
     "test:all": "node scripts/test-all-services.mjs",
+    "services:sync": "node scripts/sync-services.mjs",
+    "services:check": "node scripts/sync-services.mjs --check",
     "gateway:install": "npm install --prefix api-gateway",
     "gateway:dev": "npm run dev --prefix api-gateway",
     "gateway:build": "npm run build --prefix api-gateway",

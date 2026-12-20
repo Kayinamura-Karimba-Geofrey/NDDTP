@@ -47,6 +47,8 @@ jobs:
           cache: npm
           cache-dependency-path: NDDP-BACKEND/package-lock.json
       - run: npm ci --ignore-scripts && npm rebuild bcrypt
+      - name: Service files match services/manifest.json
+        run: npm run services:check
       - name: Typecheck
         # npm exec -w resolves the workspace's own TypeScript (bare npx would fetch the unrelated `tsc` package)
         run: npm exec -w @nddtp/auth-service -- tsc --noEmit -p tsconfig.json
@@ -60,7 +62,7 @@ jobs:
         run: npm run build -w @nddtp/auth-service
       - name: Install gateway for integration tests
         run: npm ci --ignore-scripts --prefix api-gateway
-      - name: Exercise the gateway and six services
+      - name: Exercise the gateway and every service
         run: npm run test:integration
       - name: Build development stack and verify Compose networking
         run: |

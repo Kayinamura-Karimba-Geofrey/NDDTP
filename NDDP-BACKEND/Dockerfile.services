@@ -20,6 +20,7 @@ COPY --from=builder /app/services/auth-service/node_modules services/auth-servic
 COPY --from=builder /app/services/auth-service/dist services/auth-service/dist
 COPY --from=builder /app/services/platform/package.json services/platform/
 COPY --from=builder /app/services/platform/dist services/platform/dist
-COPY scripts/start-private.mjs scripts/
+COPY services/manifest.json services/
+COPY scripts/start-private.mjs scripts/services.mjs scripts/
 USER node
 CMD ["node","scripts/start-private.mjs"]

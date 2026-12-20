@@ -5,6 +5,8 @@
 !services/*/nest-cli.json
 !services/*/src/**
 !scripts/start-private.mjs
+!scripts/services.mjs
+!services/manifest.json
 **/.env*
 **/shared-seeds/**
 **/seeds/**

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { service as find } from './services.mjs';
 
 function required(env, key) {
   const value = env[key];
@@ -12,21 +13,8 @@ function privateBase(address) {
 }
 export function configure(env) {
   const service = required(env, 'SERVICE_NAME');
-  if (
-    ![
-      'auth',
-      'user',
-      'authorization',
-      'notification',
-      'audit',
-      'personnel',
-      'leave',
-      'calendar',
-      'training',
-      'performance',
-    ].includes(service)
-  )
-    throw Error('Unknown service');
+  const entry = find(service);
+  if (!entry) throw Error('Unknown service');
   if (env.NODE_ENV !== 'production' || env.SEED_DEMO === 'true')
     throw Error('Production environment required');
   const url = new URL(required(env, 'DATABASE_URL'));
@@ -42,10 +30,7 @@ export function configure(env) {
   env.DATABASE_URL = url.href;
   env.DB_SSL_REJECT_UNAUTHORIZED = 'true';
   if (required(env, 'JWT_ACCESS_SECRET').length < 32) throw Error('Short JWT secret');
-  if (
-    ['audit', 'notification', 'leave', 'training', 'performance', 'auth', 'authorization'].includes(service) &&
-    required(env, 'INTERNAL_SERVICE_KEY').length < 32
-  )
+  if (entry.internal && required(env, 'INTERNAL_SERVICE_KEY').length < 32)
     throw Error('Short internal service secret');
   if (service === 'auth') {
     env.APP_PORT = required(env, 'PORT');
@@ -58,15 +43,15 @@ export function configure(env) {
     env.REDIS_PORT = redis.port || '6379';
     if (redis.password) env.REDIS_PASSWORD = decodeURIComponent(redis.password);
     if (redis.username) env.REDIS_USERNAME = decodeURIComponent(redis.username);
-    return 'services/auth-service/dist/main.js';
+    return entry.entry;
   }
-  if (['leave', 'training', 'performance'].includes(service)) {
+  if (entry.delivery) {
     env.AUTHORIZATION_SERVICE_URL = privateBase(required(env, 'AUTHORIZATION_HOSTPORT'));
     env.NOTIFICATION_SERVICE_URL = privateBase(required(env, 'NOTIFICATION_HOSTPORT'));
     env.AUDIT_SERVICE_URL = privateBase(required(env, 'AUDIT_HOSTPORT'));
   }
   env.AUTH_SERVICE_URL = privateBase(required(env, 'AUTH_HOSTPORT'));
-  return 'services/platform/dist/' + service + '.js';
+  return entry.entry;
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const child = spawn(process.execPath, [configure(process.env)], { stdio: 'inherit' });

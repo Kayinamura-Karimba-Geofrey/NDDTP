@@ -42,6 +42,7 @@ services:
       type: pserv
       name: nddtp-production-audit
       property: hostport
+# BEGIN GENERATED services (npm run services:sync; edit services/manifest.json)
 - type: pserv
   name: nddtp-production-authorization
   runtime: docker
@@ -60,12 +61,12 @@ services:
   - key: DATABASE_URL
     sync: false
   - fromGroup: nddtp-production-tokens
-  - fromGroup: nddtp-production-internal
   - key: AUTH_HOSTPORT
     fromService:
       type: pserv
       name: nddtp-production-auth
       property: hostport
+  - fromGroup: nddtp-production-internal
 - type: pserv
   name: nddtp-production-user
   runtime: docker
@@ -131,12 +132,12 @@ services:
   - key: DATABASE_URL
     sync: false
   - fromGroup: nddtp-production-tokens
-  - fromGroup: nddtp-production-internal
   - key: AUTH_HOSTPORT
     fromService:
       type: pserv
       name: nddtp-production-auth
       property: hostport
+  - fromGroup: nddtp-production-internal
 - type: pserv
   name: nddtp-production-personnel
   runtime: docker
@@ -159,6 +160,45 @@ services:
     fromService:
       type: pserv
       name: nddtp-production-auth
+      property: hostport
+- type: pserv
+  name: nddtp-production-leave
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: leave
+  - key: PORT
+    value: '3008'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+  - fromGroup: nddtp-production-internal
+  - key: AUTHORIZATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-authorization
+      property: hostport
+  - key: AUDIT_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-audit
+      property: hostport
+  - key: NOTIFICATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-notification
       property: hostport
 - type: pserv
   name: nddtp-production-calendar
@@ -261,45 +301,7 @@ services:
       type: pserv
       name: nddtp-production-notification
       property: hostport
-- type: pserv
-  name: nddtp-production-leave
-  runtime: docker
-  plan: starter
-  region: oregon
-  autoDeployTrigger: 'off'
-  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
-  dockerContext: ./NDDP-BACKEND
-  envVars:
-  - key: NODE_ENV
-    value: production
-  - key: SERVICE_NAME
-    value: leave
-  - key: PORT
-    value: '3008'
-  - key: DATABASE_URL
-    sync: false
-  - fromGroup: nddtp-production-tokens
-  - key: AUTH_HOSTPORT
-    fromService:
-      type: pserv
-      name: nddtp-production-auth
-      property: hostport
-  - fromGroup: nddtp-production-internal
-  - key: AUTHORIZATION_HOSTPORT
-    fromService:
-      type: pserv
-      name: nddtp-production-authorization
-      property: hostport
-  - key: AUDIT_HOSTPORT
-    fromService:
-      type: pserv
-      name: nddtp-production-audit
-      property: hostport
-  - key: NOTIFICATION_HOSTPORT
-    fromService:
-      type: pserv
-      name: nddtp-production-notification
-      property: hostport
+# END GENERATED services
 - type: web
   name: nddtp-production-web
   runtime: docker
@@ -315,6 +317,7 @@ services:
     value: '3000'
   - key: CORS_ORIGINS
     value: ''
+  # BEGIN GENERATED gateway-urls (npm run services:sync; edit services/manifest.json)
   - key: SERVICE_URL_AUTH
     fromService:
       type: pserv
@@ -345,6 +348,11 @@ services:
       type: pserv
       name: nddtp-production-personnel
       property: hostport
+  - key: SERVICE_URL_LEAVE
+    fromService:
+      type: pserv
+      name: nddtp-production-leave
+      property: hostport
   - key: SERVICE_URL_CALENDAR
     fromService:
       type: pserv
@@ -360,11 +368,7 @@ services:
       type: pserv
       name: nddtp-production-performance
       property: hostport
-  - key: SERVICE_URL_LEAVE
-    fromService:
-      type: pserv
-      name: nddtp-production-leave
-      property: hostport
+  # END GENERATED gateway-urls
   healthCheckPath: /health
 envVarGroups:
 - name: nddtp-production-tokens

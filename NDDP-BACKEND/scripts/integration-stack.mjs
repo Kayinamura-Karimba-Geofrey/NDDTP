@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { verify } from './integration-checks.mjs';
+import { names, service } from './services.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const cwd = mkdtempSync(resolve(tmpdir(), 'nddtp-test-'));
@@ -94,18 +95,6 @@ try {
       await delay(250);
     }
   }
-  const names = [
-    'authorization',
-    'user',
-    'notification',
-    'audit',
-    'personnel',
-    'leave',
-    'calendar',
-    'training',
-    'performance',
-    'auth',
-  ];
   for (const name of names) {
     docker('exec', pg.id, 'createdb', '-U', 'postgres', 'test_' + name);
     env['SERVICE_URL_' + name.toUpperCase()] = 'http://127.0.0.1:' + (await port());
@@ -120,12 +109,7 @@ try {
     names.map((name) => {
       const url = env['SERVICE_URL_' + name.toUpperCase()];
       const vars = { DATABASE_URL: db(name), PORT: new URL(url).port, APP_PORT: new URL(url).port };
-      return launch(
-        name === 'auth'
-          ? 'services/auth-service/dist/main.js'
-          : 'services/platform/dist/' + name + '.js',
-        vars,
-      )(url + '/api/v1/health/live');
+      return launch(service(name).entry, vars)(url + '/api/v1/health/live');
     }),
   );
   const auth = resolve(root, 'services/auth-service');

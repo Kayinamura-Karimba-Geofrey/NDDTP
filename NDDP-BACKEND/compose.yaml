@@ -52,6 +52,7 @@ services:
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Set INTERNAL_SERVICE_KEY}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+  # BEGIN GENERATED services (npm run services:sync; edit services/manifest.json)
   authorization:
     <<: *node
     command: ["node","services/platform/dist/authorization.js"]
@@ -73,8 +74,8 @@ services:
     environment:
       <<: *env
       PORT: "3004"
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_notification
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
   audit:
     <<: *node
     command: ["node","services/platform/dist/audit.js"]
@@ -90,6 +91,17 @@ services:
       <<: *env
       PORT: "3006"
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_personnel
+  leave:
+    <<: *node
+    command: ["node","services/platform/dist/leave.js"]
+    environment:
+      <<: *env
+      PORT: "3008"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_leave
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
   calendar:
     <<: *node
     command: ["node","services/platform/dist/calendar.js"]
@@ -105,9 +117,9 @@ services:
       PORT: "3011"
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_training
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
-      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
   performance:
     <<: *node
     command: ["node","services/platform/dist/performance.js"]
@@ -116,20 +128,10 @@ services:
       PORT: "3012"
       DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_performance
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
-      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
-  leave:
-    <<: *node
-    command: ["node","services/platform/dist/leave.js"]
-    environment:
-      <<: *env
-      PORT: "3008"
-      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_leave
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
-      AUDIT_SERVICE_URL: http://audit:3005/api/v1
-      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
-      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+  # END GENERATED services
   gateway:
     <<: *node
     build:
@@ -142,27 +144,31 @@ services:
       interval: 3s
       retries: 15
     depends_on:
+      # BEGIN GENERATED gateway-depends (npm run services:sync; edit services/manifest.json)
       auth: {condition: service_healthy}
       authorization: {condition: service_healthy}
       user: {condition: service_healthy}
       notification: {condition: service_healthy}
       audit: {condition: service_healthy}
       personnel: {condition: service_healthy}
+      leave: {condition: service_healthy}
       calendar: {condition: service_healthy}
       training: {condition: service_healthy}
       performance: {condition: service_healthy}
-      leave: {condition: service_healthy}
+      # END GENERATED gateway-depends
     environment:
       TRUST_PROXY_HOPS: "0"
+      # BEGIN GENERATED gateway-urls (npm run services:sync; edit services/manifest.json)
       SERVICE_URL_AUTH: http://auth:3001
       SERVICE_URL_AUTHORIZATION: http://authorization:3002
       SERVICE_URL_USER: http://user:3003
       SERVICE_URL_NOTIFICATION: http://notification:3004
       SERVICE_URL_AUDIT: http://audit:3005
+      SERVICE_URL_PERSONNEL: http://personnel:3006
+      SERVICE_URL_LEAVE: http://leave:3008
       SERVICE_URL_CALENDAR: http://calendar:3023
       SERVICE_URL_TRAINING: http://training:3011
       SERVICE_URL_PERFORMANCE: http://performance:3012
-      SERVICE_URL_LEAVE: http://leave:3008
-      SERVICE_URL_PERSONNEL: http://personnel:3006
+      # END GENERATED gateway-urls
 volumes:
   data:
