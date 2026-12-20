@@ -133,6 +133,10 @@ try {
   const url = 'http://127.0.0.1:' + gateway;
   await launch('api-gateway/dist/index.js', { GATEWAY_PORT: gateway })(url + '/health');
   await verify(url);
+  if (process.argv.includes('--browser')) {
+    const { verifyBrowser } = await import('../../NDDP-FRONTEND/scripts/browser-test.mjs');
+    await verifyBrowser(url);
+  }
 } finally {
   cleanup();
 }

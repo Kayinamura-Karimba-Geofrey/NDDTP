@@ -36,6 +36,11 @@ from NDDP-BACKEND. It starts a preview server for the compiled frontend and laun
 Set CHROMIUM_PATH if Chromium is not installed at /usr/bin/chromium. Browser writes use only
 the temporary Compose project. Do not build this test bundle with a remote gateway override.
 
+To use local backend builds with temporary PostgreSQL and Redis containers, run
+`npm run test:integration -- --browser` from NDDP-BACKEND after building the frontend.
+Both browser runs check cancellation and use separate employee and reviewer sessions
+to verify rejection, approval and reviewer comments.
+
 For a volume initialized before Leave was added, start postgres first and run
 `docker compose --env-file .env.compose exec postgres createdb -U postgres nddtp_leave`
 once before starting the new service.

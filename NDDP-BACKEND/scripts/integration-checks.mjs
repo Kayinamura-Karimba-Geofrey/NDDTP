@@ -74,45 +74,53 @@ export async function verify(url) {
       (b) => b.leaveTypeId === 'lt1',
     );
   const before = await balance();
-  const request = await call(
-    'leave/leave-requests',
-    employeeToken,
-    { startDate: day, endDate: day, leaveTypeId: 'lt1', reason: 'Private test reason' },
-    201,
-  );
-  assert.equal((await balance()).pendingDays, 1);
-  await call('leave/leave-requests/pending-approvals', employeeToken, undefined, 403);
-  const queue = await call('leave/leave-requests/pending-approvals', token);
-  assert.ok(queue.data.some((r) => r.id === request.id));
-  await call(
-    'leave/leave-requests/' + request.id + '/status',
-    token,
-    { status: 'APPROVED' },
-    200,
-    'PATCH',
-  );
-  assert.equal((await balance()).availableDays, before.availableDays - 1);
-  assert.equal((await balance()).usedDays, 1);
-  let delivered = false;
-  for (let i = 0; i < 25; i++) {
-    const logs = await call('audit/audit-logs', token);
-    const notices = await call('notification/notifications/inbox', employeeToken);
-    const reviewers = await call('notification/notifications/inbox', token);
-    if (
-      logs.data.some(
-        (r) => r.action === 'leave.approved' && r.correlationId === request.requestNumber,
-      ) &&
-      notices.data.some((r) => r.title === 'Leave ' + request.requestNumber + ' approved') &&
-      reviewers.data.some((r) => r.title === 'Leave ' + request.requestNumber + ' submitted')
-    ) {
-      assert.ok(!JSON.stringify([notices, logs, reviewers]).includes('Private test reason'));
-      delivered = true;
-      break;
+  for (const status of ['REJECTED', 'APPROVED']) {
+    const request = await call(
+      'leave/leave-requests',
+      employeeToken,
+      { startDate: day, endDate: day, leaveTypeId: 'lt1', reason: 'Private test reason' },
+      201,
+    );
+    const reserved = await balance();
+    assert.equal(reserved.pendingDays, before.pendingDays + 1);
+    assert.equal(reserved.availableDays, before.availableDays - 1);
+    assert.equal(reserved.usedDays, before.usedDays);
+    await call('leave/leave-requests/pending-approvals', employeeToken, undefined, 403);
+    const queue = await call('leave/leave-requests/pending-approvals', token);
+    assert.ok(queue.data.some((r) => r.id === request.id));
+    await call('leave/leave-requests/' + request.id + '/status', token, { status }, 200, 'PATCH');
+    const after = await balance();
+    const used = status === 'APPROVED' ? 1 : 0;
+    assert.equal(after.availableDays, before.availableDays - used);
+    assert.equal(after.usedDays, before.usedDays + used);
+    assert.equal(after.pendingDays, before.pendingDays);
+    let delivered = false;
+    for (let i = 0; i < 25; i++) {
+      const logs = await call('audit/audit-logs', token);
+      const notices = await call('notification/notifications/inbox', employeeToken);
+      const reviewers = await call('notification/notifications/inbox', token);
+      if (
+        logs.data.some(
+          (r) =>
+            r.action === 'leave.' + status.toLowerCase() &&
+            r.correlationId === request.requestNumber,
+        ) &&
+        notices.data.some(
+          (r) => r.title === 'Leave ' + request.requestNumber + ' ' + status.toLowerCase(),
+        ) &&
+        reviewers.data.some((r) => r.title === 'Leave ' + request.requestNumber + ' submitted')
+      ) {
+        assert.ok(!JSON.stringify([notices, logs, reviewers]).includes('Private test reason'));
+        delivered = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.ok(delivered, 'leave audit and notifications');
   }
-  assert.ok(delivered, 'leave audit and notifications');
-  console.log('Passed leave reservation, approval, balance, notification and audit checks');
+  console.log(
+    'Passed leave reservation, rejection, approval, balance, notification and audit checks',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
