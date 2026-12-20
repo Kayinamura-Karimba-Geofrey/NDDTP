@@ -418,6 +418,45 @@ services:
       type: pserv
       name: nddtp-production-notification
       property: hostport
+- type: pserv
+  name: nddtp-production-fleet
+  runtime: docker
+  plan: starter
+  region: oregon
+  autoDeployTrigger: 'off'
+  dockerfilePath: ./NDDP-BACKEND/Dockerfile.services
+  dockerContext: ./NDDP-BACKEND
+  envVars:
+  - key: NODE_ENV
+    value: production
+  - key: SERVICE_NAME
+    value: fleet
+  - key: PORT
+    value: '3017'
+  - key: DATABASE_URL
+    sync: false
+  - fromGroup: nddtp-production-tokens
+  - key: AUTH_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-auth
+      property: hostport
+  - fromGroup: nddtp-production-internal
+  - key: AUTHORIZATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-authorization
+      property: hostport
+  - key: AUDIT_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-audit
+      property: hostport
+  - key: NOTIFICATION_HOSTPORT
+    fromService:
+      type: pserv
+      name: nddtp-production-notification
+      property: hostport
 # END GENERATED services
 - type: web
   name: nddtp-production-web
@@ -499,6 +538,11 @@ services:
     fromService:
       type: pserv
       name: nddtp-production-inventory
+      property: hostport
+  - key: SERVICE_URL_FLEET
+    fromService:
+      type: pserv
+      name: nddtp-production-fleet
       property: hostport
   # END GENERATED gateway-urls
   healthCheckPath: /health

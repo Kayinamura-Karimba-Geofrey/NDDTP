@@ -164,6 +164,17 @@ services:
       AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
+  fleet:
+    <<: *node
+    command: ["node","services/platform/dist/fleet.js"]
+    environment:
+      <<: *env
+      PORT: "3017"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_fleet
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
   # END GENERATED services
   gateway:
     <<: *node
@@ -191,6 +202,7 @@ services:
       recruitment: {condition: service_healthy}
       welfare: {condition: service_healthy}
       inventory: {condition: service_healthy}
+      fleet: {condition: service_healthy}
       # END GENERATED gateway-depends
     environment:
       TRUST_PROXY_HOPS: "0"
@@ -208,6 +220,7 @@ services:
       SERVICE_URL_RECRUITMENT: http://recruitment:3007
       SERVICE_URL_WELFARE: http://welfare:3009
       SERVICE_URL_INVENTORY: http://inventory:3014
+      SERVICE_URL_FLEET: http://fleet:3017
       # END GENERATED gateway-urls
 volumes:
   data:

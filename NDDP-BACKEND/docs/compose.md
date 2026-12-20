@@ -1,4 +1,4 @@
-# Local thirteen-service stack
+# Local fourteen-service stack
 
 Run these commands from NDDP-BACKEND with Node 24 and Docker Compose v2 installed.
 
@@ -9,7 +9,7 @@ docker compose --env-file .env.compose up --pull never --wait
 ```
 
 The first command generates local secrets once and refuses to overwrite an existing file.
-Keep .env.compose with the database volume. The gateway image is shared by all thirteen Node processes.
+Keep .env.compose with the database volume. The gateway image is shared by all fourteen Node processes.
 On a new Docker host, pull postgres:16-alpine and redis:7-alpine before using --pull never.
 Only the gateway is published at http://127.0.0.1:3000. Set DEV_GATEWAY_PORT to change it.
 The Vite frontend can use its usual proxy with VITE_ENABLE_MOCK_API=false.
@@ -21,7 +21,7 @@ Then run the following command once. It sets the shared demo passwords.
 docker compose --env-file .env.compose exec auth npm run seed -w @nddtp/auth-service
 ```
 
-Stop with `docker compose --env-file .env.compose down`. PostgreSQL keeps thirteen separate databases
+Stop with `docker compose --env-file .env.compose down`. PostgreSQL keeps fourteen separate databases
 in a named volume. This local stack uses a shared database owner and a development image with
 build dependencies. RabbitMQ is optional here. Set up a broker separately for event consumers.
 
@@ -68,3 +68,7 @@ once before starting Welfare. New volumes include this database automatically.
 For an existing volume without Inventory, start postgres and run
 `docker compose --env-file .env.compose exec postgres createdb -U postgres nddtp_inventory`
 once before starting Inventory. New volumes include this database automatically.
+
+For an existing volume without Fleet, start postgres and run
+`docker compose --env-file .env.compose exec postgres createdb -U postgres nddtp_fleet`
+once before starting Fleet. New volumes include this database automatically.

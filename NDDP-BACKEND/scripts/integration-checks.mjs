@@ -418,6 +418,64 @@ export async function verify(url) {
   }
   assert.ok(stocked, 'inventory audit and notifications');
   console.log('Passed inventory movements, stock limits, requests, audit and notifications');
+  const plate = crypto.randomUUID().slice(0, 6).toUpperCase();
+  const vehicle = {
+    fleetNumber: 'FL-' + plate,
+    registration: 'R' + plate,
+    type: 'Pickup',
+    make: 'Toyota',
+    model: 'Hilux',
+    year: 2023,
+    seats: 4,
+  };
+  await call('fleet/vehicles', employeeToken, vehicle, 403);
+  const truck = await call('fleet/vehicles', token, vehicle, 201);
+  const hours = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const journey = {
+    purpose: 'Private journey purpose',
+    destination: 'Rubavu',
+    passengers: 2,
+    startAt: hours(48),
+    endAt: hours(52),
+  };
+  const outing = await call('fleet/trips', employeeToken, journey, 201);
+  const clashing = await call('fleet/trips', officer.accessToken, journey, 201);
+  await call('fleet/trips/pending', employeeToken, undefined, 403);
+  const tripPath = 'fleet/trips/' + outing.id;
+  const booking = { status: 'APPROVED', vehicleId: truck.id, driver: 'Integration driver' };
+  await call(tripPath, employeeToken, booking, 403, 'PATCH');
+  await call(tripPath, token, booking, 200, 'PATCH');
+  await call('fleet/trips/' + clashing.id, token, booking, 409, 'PATCH');
+  await call(
+    'fleet/maintenance',
+    token,
+    {
+      vehicleId: truck.id,
+      kind: 'SERVICE',
+      description: 'Service',
+      startAt: hours(50),
+      endAt: hours(51),
+    },
+    409,
+  );
+  await call(tripPath, token, { status: 'COMPLETED', endOdometer: 120 }, 200, 'PATCH');
+  await call(tripPath, token, { status: 'COMPLETED', endOdometer: 130 }, 409, 'PATCH');
+  let routed = false;
+  for (let i = 0; i < 25 && !routed; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const managers = await call('notification/notifications/inbox', token);
+    const ref = outing.reference;
+    routed =
+      logs.data.some((r) => r.action === 'fleet.trip_completed' && r.correlationId === ref) &&
+      notices.data.some((r) => r.title === 'Trip request ' + ref + ' approved') &&
+      notices.data.some((r) => r.title === 'Trip request ' + ref + ' completed') &&
+      managers.data.some((r) => r.title === 'Trip request ' + ref + ' submitted');
+    if (routed) assert.ok(!JSON.stringify([logs, notices, managers]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(routed, 'fleet audit and notifications');
+  console.log('Passed fleet vehicles, booking conflicts, trip lifecycle, audit and notifications');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -466,6 +524,7 @@ export async function verify(url) {
     'recruitment/applications/me',
     'welfare/requests/me',
     'inventory/requests/me',
+    'fleet/trips/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

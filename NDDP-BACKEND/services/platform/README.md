@@ -209,3 +209,27 @@ events notify the requester, and new requests notify storekeepers. The armory an
 screen is deliberately not connected: weapons need dual custody and serial accountability, which
 this service does not provide. Batches, expiry, stock counts, suppliers and valuation are not
 implemented.
+
+## Fleet
+
+Run `npm run fleet` on port 3017 with a dedicated database and the same internal key and service
+URLs as Leave. The FLEET_MANAGER role holds fleet.manage. Fleet managers register vehicles with
+`POST /api/v1/vehicles` (`fleetNumber`, `registration`, `type`, `make`, `model`, `year`, `seats`,
+optional `odometer` in km) and retire or reactivate them with PATCH and `status`; a vehicle with
+bookings cannot be retired.
+
+Employees request a vehicle with `POST /api/v1/trips` (`destination`, `purpose`, `passengers`,
+`startAt` and `endAt` as UTC timestamps, starting in the future and lasting at most 30 days) and
+cancel before departure. Managers see `GET /api/v1/trips/pending` (soonest first, without their
+own), find free vehicles with `GET /api/v1/vehicles/available?startAt=&endAt=&seats=`, and use
+`PATCH /api/v1/trips/:id` with `status` APPROVED (`vehicleId`, `driver`), REJECTED, or, after the
+trip, COMPLETED with `endOdometer`. Nobody handles their own trip.
+
+`POST /api/v1/maintenance` (`vehicleId`, `kind` SERVICE, REPAIR or INSPECTION, `description`,
+`startAt`, `endAt`) blocks the vehicle; PATCH completes it with an optional `cost` in francs or
+cancels it. An approved trip or scheduled maintenance is only written while the vehicle row is
+locked, so bookings of one vehicle never overlap. `POST /api/v1/fuel` (`vehicleId`, `litres`,
+`cost`, `odometer`) logs refuelling. Odometer readings never run backwards. Trip events notify the
+requester, and new requests notify fleet managers; vehicle, maintenance and fuel events go to Audit
+only. Destination and purpose never leave the service. Drivers, licences, inspections, incidents,
+GPS tracking and parking are not implemented.
