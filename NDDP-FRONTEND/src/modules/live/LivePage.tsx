@@ -343,7 +343,10 @@ function Detail({ service, edit }: { service: 'user' | 'personnel'; edit: boolea
               <Activity id={id} />
             ) : (
               grants.some((p) => p === '*' || p === 'authorization.read') && (
-                <Activity id={id} assignments />
+                <>
+                  <Activity id={id} assignments manage={grants.includes('*')} />
+                  {grants.includes('*') && <GrantRole id={id} />}
+                </>
               )
             )}
           </>
@@ -352,7 +355,63 @@ function Detail({ service, edit }: { service: 'user' | 'personnel'; edit: boolea
     </>
   );
 }
-function Activity({ id, assignments = false }: { id: string; assignments?: boolean }) {
+// Super administrators grant roles here. The service refuses changes to one's own roles, and a
+// change applies from the user's next sign-in or token refresh.
+function GrantRole({ id }: { id: string }) {
+  const self = useAppSelector((s) => s.auth.user?.id);
+  const roles = useLiveListQuery({ service: 'authorization', path: 'roles?limit=100' });
+  const [save, state] = useSaveLiveRecordMutation();
+  const [message, setMessage] = useState('');
+  if (id === self) return <p className="mt-3">Another administrator must change your roles.</p>;
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const roleCode = new FormData(event.currentTarget).get('roleCode');
+        const result = await save({
+          service: 'authorization',
+          path: 'assignments',
+          body: { userId: id, roleCode },
+        });
+        setMessage(
+          result.error
+            ? String(
+                (result.error as { data?: { message?: string } }).data?.message ??
+                  'Could not grant the role',
+              )
+            : "Role granted. It applies from the user's next sign-in.",
+        );
+      }}
+    >
+      <label>
+        Role
+        <select required name="roleCode" className="block rounded-md border bg-background p-2">
+          {roles.currentData?.data.map((r) => (
+            <option key={r.id} value={String(r.code)}>
+              {String(r.name)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" disabled={state.isLoading}>
+        Grant role
+      </Button>
+      {message && <p role="status">{message}</p>}
+    </form>
+  );
+}
+function Activity({
+  id,
+  assignments = false,
+  manage = false,
+}: {
+  id: string;
+  assignments?: boolean;
+  manage?: boolean;
+}) {
+  const self = useAppSelector((s) => s.auth.user?.id);
+  const [save, state] = useSaveLiveRecordMutation();
   const { currentData, error } = useLiveListQuery(
     assignments
       ? { service: 'authorization', path: 'assignments/user/' + encodeURIComponent(id) }
@@ -369,11 +428,45 @@ function Activity({ id, assignments = false }: { id: string; assignments?: boole
       ) : currentData ? (
         <DataTable
           rows={currentData.data}
-          columns={keys.map((key) => ({
-            key,
-            header: label(key),
-            render: (row) => display(row[key]),
-          }))}
+          columns={[
+            ...keys.map((key) => ({
+              key,
+              header: label(key),
+              render: (row: Row) => display(row[key]),
+            })),
+            ...(manage && id !== self
+              ? [
+                  {
+                    key: 'revoke',
+                    header: 'Action',
+                    render: (row: Row) => (
+                      <Button
+                        variant="outline"
+                        disabled={state.isLoading}
+                        onClick={() => {
+                          if (window.confirm('Revoke ' + String(row.roleName) + '?'))
+                            void save({
+                              service: 'authorization',
+                              path: 'assignments/revoke',
+                              body: { userId: id, roleCode: row.roleCode },
+                            }).then((result) => {
+                              if (result.error)
+                                window.alert(
+                                  String(
+                                    (result.error as { data?: { message?: string } }).data
+                                      ?.message ?? 'Could not revoke the role',
+                                  ),
+                                );
+                            });
+                        }}
+                      >
+                        Revoke
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
         />
       ) : (
         <p>Loading…</p>

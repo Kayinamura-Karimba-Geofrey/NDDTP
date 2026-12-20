@@ -436,6 +436,24 @@ export async function verifyBrowser(gateway, served = false) {
       await journey.getByText('Odometer 500 → 640 km').waitFor();
       assert.deepEqual(errors, []);
       console.log('Passed fleet vehicle, trip request, vehicle assignment and return');
+      const grantee = DEMO_USERS.filter((u) => u.roleCode === 'EMPLOYEE')[2];
+      await page.goto('/users/' + grantee.id);
+      await page
+        .locator('[name="roleCode"] option', { hasText: 'FLEET MANAGER' })
+        .waitFor({ state: 'attached' });
+      await page.locator('[name="roleCode"]').selectOption('FLEET_MANAGER');
+      await button('Grant role').click();
+      await page.getByText("Role granted. It applies from the user's next sign-in.").waitFor();
+      const granted = page.getByRole('row').filter({ hasText: 'FLEET MANAGER' });
+      await granted.waitFor();
+      page.once('dialog', (dialog) => dialog.accept());
+      await granted.getByRole('button', { name: 'Revoke' }).click();
+      await granted.waitFor({ state: 'detached' });
+      await page.goto('/users/' + DEMO_USERS[0].id);
+      await page.getByText('Another administrator must change your roles.').waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Revoke' }).count(), 0);
+      assert.deepEqual(errors, []);
+      console.log('Passed role grant and revocation from the user page');
       console.log(
         'Browser passed login, directory, authorization, audit, sessions, personnel create/edit, inbox delivery and leave cancellation, rejection and approval',
       );

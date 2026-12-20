@@ -39,7 +39,7 @@ export const liveApi = baseApi.injectEndpoints({
     saveLiveRecord: build.mutation<
       Row | undefined,
       {
-        service: 'personnel' | 'notification' | Workflow;
+        service: 'personnel' | 'notification' | 'authorization' | Workflow;
         path: string;
         body?: Record<string, unknown>;
         method?: 'POST' | 'PUT' | 'PATCH';
