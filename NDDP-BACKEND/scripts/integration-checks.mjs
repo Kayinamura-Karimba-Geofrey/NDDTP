@@ -187,6 +187,61 @@ export async function verify(url) {
   }
   assert.ok(trained, 'training audit and notifications');
   console.log('Passed training audit and notification delivery');
+  const officer = await login(DEMO_USERS.find((u) => u.roleCode === 'DEPARTMENT_MANAGER'));
+  const cycleName = 'Integration cycle ' + crypto.randomUUID().slice(0, 8);
+  const period = { name: cycleName, startDate: day, endDate: day };
+  await call('performance/cycles', employeeToken, period, 403);
+  await call('performance/cycles', officer.accessToken, period, 403);
+  const cycle = await call('performance/cycles', token, period, 201);
+  const goal = await call(
+    'performance/objectives',
+    employeeToken,
+    { title: 'Integration objective', dueDate: day },
+    201,
+  );
+  await call('performance/objectives/' + goal.id, token, { progress: 50 }, 404, 'PATCH');
+  await call('performance/objectives/' + goal.id, employeeToken, { progress: 50 }, 200, 'PATCH');
+  await call('performance/objectives?userId=' + employee.id, employeeToken, undefined, 403);
+  const goals = await call('performance/objectives?userId=' + employee.id, officer.accessToken);
+  assert.ok(goals.data.some((g) => g.id === goal.id && g.progress === 50));
+  const assessment = { cycleId: cycle.id, selfAssessment: 'Private self review', selfRating: 4 };
+  const appraisal = await call('performance/reviews', employeeToken, assessment, 201);
+  await call('performance/reviews', employeeToken, assessment, 409);
+  await call('performance/reviews/pending', employeeToken, undefined, 403);
+  const queue = await call('performance/reviews/pending?limit=100', officer.accessToken);
+  assert.ok(queue.data.some((r) => r.id === appraisal.id));
+  const verdict = { rating: 4, comments: 'Private reviewer note' };
+  const appraisalPath = 'performance/reviews/' + appraisal.id;
+  await call(appraisalPath, employeeToken, verdict, 403, 'PATCH');
+  await call(appraisalPath, officer.accessToken, verdict, 200, 'PATCH');
+  await call(appraisalPath, token, verdict, 409, 'PATCH');
+  await call('performance/cycles/' + cycle.id, token, { status: 'CLOSED' }, 200, 'PATCH');
+  const reviewed = (await call('performance/reviews/me', employeeToken)).data.find(
+    (r) => r.id === appraisal.id,
+  );
+  assert.equal(reviewed.rating, 4);
+  let appraised = false;
+  for (let i = 0; i < 25 && !appraised; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const reviewers = await call('notification/notifications/inbox', officer.accessToken);
+    const ref = appraisal.reviewNumber;
+    appraised =
+      logs.data.some(
+        (r) => r.action === 'performance.review_completed' && r.correlationId === ref,
+      ) &&
+      logs.data.some(
+        (r) => r.action === 'performance.cycle_closed' && r.correlationId === cycle.id,
+      ) &&
+      notices.data.some((r) => r.title === 'Performance review ' + ref + ' completed') &&
+      reviewers.data.some((r) => r.title === 'Performance review ' + ref + ' submitted');
+    if (appraised) assert.ok(!JSON.stringify([logs, notices, reviewers]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(appraised, 'performance audit and notifications');
+  console.log(
+    'Passed performance objectives, reviewer pool, cycle closing, audit and notifications',
+  );
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -231,6 +286,7 @@ export async function verify(url) {
     'leave/leave-requests/me',
     'calendar/events',
     'training/enrollments/me',
+    'performance/reviews/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

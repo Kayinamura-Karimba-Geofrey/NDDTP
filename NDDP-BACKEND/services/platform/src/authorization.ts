@@ -11,8 +11,10 @@ const policy: Record<string, string[]> = {
     'leave.approve',
     'leave.manage',
     'training.manage',
+    'performance.manage',
+    'performance.review',
   ],
-  DEPARTMENT_MANAGER: [],
+  DEPARTMENT_MANAGER: ['performance.review'],
   EMPLOYEE: [],
   RECRUITMENT_OFFICER: [],
 };
@@ -67,6 +69,11 @@ class Authorization {
   @Access('internal')
   leaveApprovers() {
     return this.holders('leave.approve');
+  }
+  @Get('internal/performance-reviewers')
+  @Access('internal')
+  performanceReviewers() {
+    return this.holders('performance.review');
   }
   @Get('internal/training-managers')
   @Access('internal')

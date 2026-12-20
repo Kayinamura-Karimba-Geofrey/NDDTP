@@ -49,6 +49,7 @@ export function releaseOverride(folder) {
     'leave',
     'calendar',
     'training',
+    'performance',
   ]) {
     services[service] = {
       image: 'nddtp-services:verify',
@@ -59,7 +60,7 @@ export function releaseOverride(folder) {
         SEED_DEMO: 'false',
         SERVICE_NAME: service,
         NODE_EXTRA_CA_CERTS: '/tls/server.crt',
-        ...(service === 'leave' || service === 'training'
+        ...(['leave', 'training', 'performance'].includes(service)
           ? {
               AUTHORIZATION_HOSTPORT: 'authorization:3002',
               NOTIFICATION_HOSTPORT: 'notification:3004',

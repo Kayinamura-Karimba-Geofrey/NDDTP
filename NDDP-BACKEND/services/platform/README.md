@@ -90,3 +90,28 @@ written to an outbox in the same transaction and forwarded to Audit by a backgro
 which retries failed deliveries. Enrolment, completion and withdrawal also notify the enrolled
 person in-app, and new enrolments notify everyone holding training.manage. A database created
 by the first Training release gains the outbox table through a migration on startup.
+
+## Performance
+
+Run `npm run performance` on port 3012 with a dedicated database, INTERNAL_SERVICE_KEY and the
+AUTHORIZATION_SERVICE_URL, AUDIT_SERVICE_URL and NOTIFICATION_SERVICE_URL used by Leave.
+Every user manages their own objectives: `POST /api/v1/objectives` with `title`, `dueDate` and
+optional `description`, then `PATCH /api/v1/objectives/:id` with `progress` (0–100, where 100
+completes it) or `{"status":"CANCELLED"}`. `GET /api/v1/objectives/me` lists them.
+
+Holders of performance.manage (HR managers and super admins) open review cycles with
+`POST /api/v1/cycles` (`name`, `startDate`, `endDate`) and close or reopen them with
+`PATCH /api/v1/cycles/:id` and `status`. Users submit one self-assessment per open cycle with
+`POST /api/v1/reviews` (`cycleId`, `selfAssessment`, `selfRating` 1–5). Holders of
+performance.review (HR managers, department managers and super admins) form a reviewer pool:
+they see pending reviews from everyone except themselves at `GET /api/v1/reviews/pending`,
+read an employee's objectives at `GET /api/v1/objectives?userId=`, and complete a review with
+`PATCH /api/v1/reviews/:id` (`rating` 1–5 and `comments`). Nobody can review themselves, and a
+completed review cannot change. Closing a cycle stops new submissions; pending reviews can still
+be completed. `GET /api/v1/reviews` lists every review for performance.manage.
+
+Cycle changes and review submissions and completions go to Audit through the outbox. The
+employee is notified in-app when their review is submitted and completed, and the reviewer
+pool is notified of new submissions. Notices carry only the review number, never the text.
+There is no reporting line yet, so any reviewer can rate any employee. Organizational and
+department goals, KPIs, feedback, recognition and development plans are not implemented.

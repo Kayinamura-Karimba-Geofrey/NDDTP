@@ -103,6 +103,7 @@ try {
     'leave',
     'calendar',
     'training',
+    'performance',
     'auth',
   ];
   for (const name of names) {

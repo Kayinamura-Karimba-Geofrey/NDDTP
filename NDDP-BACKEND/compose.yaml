@@ -108,6 +108,17 @@ services:
       AUDIT_SERVICE_URL: http://audit:3005/api/v1
       NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
       AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
+  performance:
+    <<: *node
+    command: ["node","services/platform/dist/performance.js"]
+    environment:
+      <<: *env
+      PORT: "3012"
+      DATABASE_URL: postgresql://postgres:${PG_DEV_PASSWORD}@postgres:5432/nddtp_performance
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      AUDIT_SERVICE_URL: http://audit:3005/api/v1
+      NOTIFICATION_SERVICE_URL: http://notification:3004/api/v1
+      AUTHORIZATION_SERVICE_URL: http://authorization:3002/api/v1
   leave:
     <<: *node
     command: ["node","services/platform/dist/leave.js"]
@@ -139,6 +150,7 @@ services:
       personnel: {condition: service_healthy}
       calendar: {condition: service_healthy}
       training: {condition: service_healthy}
+      performance: {condition: service_healthy}
       leave: {condition: service_healthy}
     environment:
       TRUST_PROXY_HOPS: "0"
@@ -149,6 +161,7 @@ services:
       SERVICE_URL_AUDIT: http://audit:3005
       SERVICE_URL_CALENDAR: http://calendar:3023
       SERVICE_URL_TRAINING: http://training:3011
+      SERVICE_URL_PERFORMANCE: http://performance:3012
       SERVICE_URL_LEAVE: http://leave:3008
       SERVICE_URL_PERSONNEL: http://personnel:3006
 volumes:
