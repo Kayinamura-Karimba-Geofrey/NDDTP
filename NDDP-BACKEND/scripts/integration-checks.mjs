@@ -359,6 +359,65 @@ export async function verify(url) {
   console.log(
     'Passed welfare programs, budget control, approval, payment, privacy, audit and notifications',
   );
+  const tag = crypto.randomUUID().slice(0, 8).toUpperCase();
+  const store = { code: 'WH-' + tag, name: 'Integration store', location: 'Kigali' };
+  await call('inventory/warehouses', employeeToken, store, 403);
+  await call('inventory/warehouses', officer.accessToken, store, 403);
+  const warehouse = await call('inventory/warehouses', token, store, 201);
+  const stockItem = await call(
+    'inventory/items',
+    token,
+    { code: 'IT-' + tag, name: 'Integration item', unit: 'box', reorderLevel: 5 },
+    201,
+  );
+  const receive = {
+    kind: 'RECEIPT',
+    itemId: stockItem.id,
+    quantity: 6,
+    toWarehouseId: warehouse.id,
+  };
+  await call('inventory/movements', officer.accessToken, receive, 403);
+  await call('inventory/movements', token, receive, 201);
+  await call(
+    'inventory/movements',
+    token,
+    { kind: 'ISSUE', itemId: stockItem.id, quantity: 7, fromWarehouseId: warehouse.id },
+    409,
+  );
+  await call('inventory/stock-levels', employeeToken, undefined, 403);
+  const stockLevel = (
+    await call('inventory/stock-levels?limit=100', officer.accessToken)
+  ).data.find((l) => l.id === stockItem.id);
+  assert.deepEqual([stockLevel.total, stockLevel.low], [6, false]);
+  const need = { itemId: stockItem.id, quantity: 2, purpose: 'Private purpose text' };
+  const order = await call('inventory/requests', employeeToken, need, 201);
+  await call('inventory/requests/pending', employeeToken, undefined, 403);
+  const orderPath = 'inventory/requests/' + order.id;
+  const fulfil = { status: 'FULFILLED', warehouseId: warehouse.id };
+  await call(orderPath, employeeToken, fulfil, 403, 'PATCH');
+  await call(orderPath, token, fulfil, 200, 'PATCH');
+  await call(orderPath, token, fulfil, 409, 'PATCH');
+  const restocked = (await call('inventory/stock-levels?low=true&limit=100', officer.accessToken))
+    .data;
+  assert.ok(restocked.some((l) => l.id === stockItem.id && l.total === 4 && l.low));
+  let stocked = false;
+  for (let i = 0; i < 25 && !stocked; i++) {
+    const logs = await call('audit/audit-logs', token);
+    const notices = await call('notification/notifications/inbox', employeeToken);
+    const keepers = await call('notification/notifications/inbox', token);
+    const ref = order.reference;
+    stocked =
+      logs.data.some(
+        (r) => r.action === 'inventory.request_fulfilled' && r.correlationId === ref,
+      ) &&
+      logs.data.some((r) => r.action === 'inventory.issue') &&
+      notices.data.some((r) => r.title === 'Stock request ' + ref + ' fulfilled') &&
+      keepers.data.some((r) => r.title === 'Stock request ' + ref + ' submitted');
+    if (stocked) assert.ok(!JSON.stringify([logs, notices, keepers]).includes('Private'));
+    else await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert.ok(stocked, 'inventory audit and notifications');
+  console.log('Passed inventory movements, stock limits, requests, audit and notifications');
   const challenge = await login(
     DEMO_USERS.find((u) => u.mfaEnabled),
     401,
@@ -406,6 +465,7 @@ export async function verify(url) {
     'performance/reviews/me',
     'recruitment/applications/me',
     'welfare/requests/me',
+    'inventory/requests/me',
   ]) {
     await call(path, refreshed.accessToken, undefined, 401);
   }

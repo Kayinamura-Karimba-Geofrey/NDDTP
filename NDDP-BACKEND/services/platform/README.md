@@ -183,3 +183,29 @@ Program changes and request events go to Audit through the outbox. Requesters ar
 at each step and managers of new requests. The reason stays between the requester and welfare
 managers; audit records and notices carry only the reference. Benefits enrolment, counselling,
 family support, wellness programs, events and documents are not implemented.
+
+## Inventory
+
+Run `npm run inventory` on port 3014 with a dedicated database and the same internal key and
+service URLs as Leave. Quantities are whole units. The STOREKEEPER role holds inventory.read and
+inventory.manage; department managers hold inventory.read. Storekeepers manage warehouses
+(`code`, `name`, `location`) and items (`code`, `name`, `unit`, optional `category` and
+`reorderLevel`) with POST, and close, retire or reactivate them with PATCH and `status`. Everyone
+can list active warehouses and items; storekeepers add `?status=ALL`.
+
+`POST /api/v1/movements` records stock changes: RECEIPT (`toWarehouseId`), ISSUE
+(`fromWarehouseId`), TRANSFER (both) with `quantity`, or ADJUSTMENT with `warehouseId`, a signed
+`delta` and a required `note`. Stock never goes below zero: each movement locks the stock rows it
+touches in a fixed order, so simultaneous movements neither overdraw nor deadlock. Retired items and
+closed warehouses receive nothing new. `GET /api/v1/movements` (filter by `itemId`, `kind`,
+`warehouseId`) and `GET /api/v1/stock-levels` (`?low=true` for items below their reorder level)
+need inventory.read.
+
+Employees request items with `POST /api/v1/requests` (`itemId`, `quantity`, `purpose`) and cancel
+them while pending. Storekeepers see `GET /api/v1/requests/pending` without their own and
+`PATCH /api/v1/requests/:id` with `status` FULFILLED and `warehouseId`, which issues the stock in the
+same transaction, or REJECTED. Nobody handles their own request. Movements go to Audit; request
+events notify the requester, and new requests notify storekeepers. The armory and munitions
+screen is deliberately not connected: weapons need dual custody and serial accountability, which
+this service does not provide. Batches, expiry, stock counts, suppliers and valuation are not
+implemented.

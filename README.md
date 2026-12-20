@@ -2,14 +2,14 @@
 
 | Folder | Description |
 |--------|-------------|
-| [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway, NestJS Auth and eleven Node.js platform services |
+| [NDDP-BACKEND](./NDDP-BACKEND/) | API gateway, NestJS Auth and twelve Node.js platform services |
 | [NDDP-FRONTEND](./NDDP-FRONTEND/) | React 19 enterprise web application |
 
-The gateway registers 35 service keys. Twelve have implementations in this repository.
-Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification, Personnel, Leave, Calendar, Training, Performance, Recruitment and Welfare use NestJS and PostgreSQL. See the platform guide for individual service requirements.
+The gateway registers 35 service keys. Thirteen have implementations in this repository.
+Auth uses PostgreSQL and Redis. User, Authorization, Audit, Notification, Personnel, Leave, Calendar, Training, Performance, Recruitment, Welfare and Inventory use NestJS and PostgreSQL. See the platform guide for individual service requirements.
 The remaining services require external upstreams or mock mode.
 
-For a live local login, use Node 24 and configure the same JWT_ACCESS_SECRET (32+ characters) in Auth and the eleven services.
+For a live local login, use Node 24 and configure the same JWT_ACCESS_SECRET (32+ characters) in Auth and the twelve services.
 Share a separate INTERNAL_SERVICE_KEY (32+ characters) between Auth, Authorization and Audit.
 Follow the [platform service guide](NDDP-BACKEND/services/platform/README.md) to start each process.
 For the development accounts below, set NODE_ENV=development and SEED_DEMO=true for those processes.
@@ -17,7 +17,7 @@ Set VITE_ENABLE_MOCK_API=false for live queries. Some screens still use static d
 
 ## Backend
 
-See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all twelve services locally.
+See the [Docker Compose guide](NDDP-BACKEND/docs/compose.md) to run all thirteen services locally.
 
 ```bash
 cd NDDP-BACKEND
@@ -39,9 +39,9 @@ npm run gateway:dev
 ### Integration tests
 
 With Node 24, Docker and both backend and gateway dependencies installed, run
-`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all twelve services,
+`npm run test:integration` from NDDP-BACKEND. This builds the gateway and all thirteen services,
 starts disposable PostgreSQL and Redis containers on loopback, and seeds isolated test accounts.
-It checks authentication, MFA, permissions, personnel, audit, in-app delivery, leave, private events, training enrolment, performance reviews, recruitment, welfare assistance, refresh and logout
+It checks authentication, MFA, permissions, personnel, audit, in-app delivery, leave, private events, training enrolment, performance reviews, recruitment, welfare assistance, inventory, refresh and logout
 through HTTP. It does not require your local .env files or a running development stack.
 
 ## Frontend
@@ -59,7 +59,7 @@ Demo accounts (development only — seeded by `npm run seed`, never in productio
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the twelve-service production Blueprint in render.production.yaml and local release checks.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the thirteen-service production Blueprint in render.production.yaml and local release checks.
 
 ## Security
 

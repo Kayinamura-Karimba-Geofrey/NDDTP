@@ -12,6 +12,7 @@
     { "name": "training", "delivery": true },
     { "name": "performance", "delivery": true },
     { "name": "recruitment", "delivery": true },
-    { "name": "welfare", "delivery": true }
+    { "name": "welfare", "delivery": true },
+    { "name": "inventory", "delivery": true }
   ]
 }

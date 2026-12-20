@@ -18,7 +18,8 @@
     "performance": "node dist/performance.js",
     "leave": "node dist/leave.js",
     "recruitment": "node dist/recruitment.js",
-    "welfare": "node dist/welfare.js"
+    "welfare": "node dist/welfare.js",
+    "inventory": "node dist/inventory.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
